@@ -1,12 +1,11 @@
 import React from 'react';
 import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
-import FAB from './FAB';
 import Header from './Header';
 
 export default function Layout({ children }) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[#F4F4EE] text-[#111311] overflow-x-hidden">
       {/* Desktop sidebar */}
       <Sidebar />
 
@@ -14,13 +13,14 @@ export default function Layout({ children }) {
       <Header />
 
       {/* Main content */}
-      <main className="lg:ml-64 lg:p-6 pb-32 lg:pb-6 min-h-screen">
-        {children}
+      <main className="lg:ml-64 min-h-screen pb-28 lg:pb-10 w-full lg:w-auto min-w-0">
+        <div className="mx-auto w-full max-w-[1160px] px-4 pt-3 lg:px-8 lg:pt-6 min-w-0">
+          {children}
+        </div>
       </main>
 
-      {/* Mobile bottom nav + FAB */}
+      {/* Mobile bottom pill nav */}
       <BottomNav />
-      <FAB />
     </div>
   );
 }

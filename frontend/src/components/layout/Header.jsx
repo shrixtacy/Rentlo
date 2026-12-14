@@ -1,26 +1,56 @@
 import React from 'react';
-import { Bell } from 'lucide-react';
-
-const MOCK_NOTIFICATION_COUNT = 3;
+import { useNavigate } from 'react-router-dom';
+import { Plus, MapPin } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 export default function Header() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const isImageAvatar =
+    typeof user?.avatar === 'string' &&
+    (user.avatar.startsWith('http') || user.avatar.startsWith('data:'));
+  const initials =
+    (!isImageAvatar && user?.avatar) || user?.name?.slice(0, 2).toUpperCase() || 'RL';
+
   return (
-    <header className="lg:hidden sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-gray-100 px-4 py-3 flex items-center justify-between">
-      {/* Mobile: logo centered */}
-      <div className="flex-1" />
-      <h1 className="text-xl font-extrabold text-dark tracking-tight">
-        Rentlo<span className="text-primary">.</span>
-      </h1>
-      <div className="flex-1 flex justify-end">
-        <button className="relative p-2 rounded-full hover:bg-gray-100 transition-colors" aria-label="Notifications">
-          <Bell size={20} className="text-dark" />
-          {MOCK_NOTIFICATION_COUNT > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-error text-white text-[9px] font-bold flex items-center justify-center">
-              {MOCK_NOTIFICATION_COUNT}
-            </span>
-          )}
-        </button>
-      </div>
+    <header className="lg:hidden sticky top-0 z-30 bg-[#F4F4EE]/95 backdrop-blur-md px-4 py-3 flex items-center justify-between">
+      {/* Profile Icon & Button -> Opens /profile */}
+      <button
+        type="button"
+        onClick={() => navigate('/profile')}
+        className="flex items-center gap-2.5 cursor-pointer text-left"
+        aria-label="Open profile and location settings"
+      >
+        {isImageAvatar ? (
+          <img
+            src={user.avatar}
+            alt={user?.name || 'Profile'}
+            className="h-10 w-10 rounded-full object-cover border-2 border-[#111311] shrink-0"
+          />
+        ) : (
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DBFA52] text-[13px] font-extrabold text-[#111311] border-2 border-[#111311]">
+            {initials}
+          </span>
+        )}
+        <div className="min-w-0">
+          <div className="text-[13px] font-extrabold text-[#111311] leading-tight truncate">
+            {user?.name?.split(' ')[0] || 'Profile'}
+          </div>
+          <div className="text-[11px] font-medium text-[#6B6E68] leading-tight flex items-center gap-1 truncate max-w-[160px]">
+            <MapPin size={10} className="shrink-0" />
+            <span className="truncate">{user?.address?.city || 'Set location'}</span>
+          </div>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => navigate('/listings/create')}
+        className="inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-3.5 py-2 text-[12px] font-bold text-white cursor-pointer shrink-0"
+      >
+        <Plus size={14} className="text-[#DBFA52]" />
+        Host item
+      </button>
     </header>
   );
 }
