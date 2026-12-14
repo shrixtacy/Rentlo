@@ -20,8 +20,10 @@ app.use(async (req, res, next) => {
 const ALLOWED_ORIGINS = [
   'https://rentlo-app.vercel.app',
   'https://rentlo-landing.vercel.app',
+  'https://rentlo-admin-go.vercel.app',
   'http://localhost:5173',
   'http://localhost:3000',
+  'http://localhost:5136',
   ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map((s) => s.trim()) : []),
   ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
 ];
