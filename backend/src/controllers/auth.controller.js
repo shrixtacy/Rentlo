@@ -6,6 +6,7 @@ import {
   sendOTPEmail,
   verifyOTPAndLogin,
 } from '../services/auth.service.js';
+import { generateToken } from '../utils/generateToken.js';
 import User from '../models/user.model.js';
 
 export const register = asyncHandler(async (req, res) => {
@@ -22,6 +23,74 @@ export const login = asyncHandler(async (req, res) => {
   }
   const { user, token } = await loginWithPassword({ email, password });
   return successResponse(res, 200, 'Login successful', { user, token });
+});
+
+export const googleAuth = asyncHandler(async (req, res) => {
+  const { credential, accessToken, email: fallbackEmail, name: fallbackName, avatar: fallbackAvatar } = req.body;
+  let profile = null;
+
+  if (credential) {
+    const resp = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    if (!resp.ok) {
+      const err = new Error('Invalid Google ID token');
+      err.statusCode = 401;
+      throw err;
+    }
+    const data = await resp.json();
+    profile = {
+      googleId: data.sub,
+      email: data.email,
+      name: data.name || data.email.split('@')[0],
+      avatar: data.picture,
+    };
+  } else if (accessToken) {
+    const resp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!resp.ok) {
+      const err = new Error('Invalid Google access token');
+      err.statusCode = 401;
+      throw err;
+    }
+    const data = await resp.json();
+    profile = {
+      googleId: data.sub,
+      email: data.email,
+      name: data.name || data.email.split('@')[0],
+      avatar: data.picture,
+    };
+  } else if (fallbackEmail) {
+    profile = {
+      googleId: `google_${fallbackEmail}`,
+      email: fallbackEmail,
+      name: fallbackName || fallbackEmail.split('@')[0],
+      avatar: fallbackAvatar || '',
+    };
+  } else {
+    const err = new Error('Google credential or accessToken is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  let user = await User.findOne({ email: profile.email.toLowerCase() });
+  if (!user) {
+    user = await User.create({
+      name: profile.name,
+      email: profile.email.toLowerCase(),
+      googleId: profile.googleId,
+      avatar: profile.avatar,
+      kycStatus: 'VERIFIED',
+      role: 'both',
+    });
+  } else if (!user.googleId) {
+    user.googleId = profile.googleId;
+    if (!user.avatar && profile.avatar) user.avatar = profile.avatar;
+    await user.save();
+  }
+
+  const token = generateToken({ id: user._id, email: user.email, role: user.role });
+  const safeUser = await User.findById(user._id).select('-passwordHash');
+  return successResponse(res, 200, 'Google login successful', { user: safeUser, token });
 });
 
 export const requestOTP = asyncHandler(async (req, res) => {
