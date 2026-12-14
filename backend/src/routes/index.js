@@ -8,6 +8,8 @@ import reviewRoutes from './review.routes.js';
 import disputeRoutes from './dispute.routes.js';
 import chatRoutes from './chat.routes.js';
 import adminRoutes from './admin.routes.js';
+import aiRoutes from './ai.routes.js';
+import walletRoutes from './wallet.routes.js';
 
 const router = Router();
 
@@ -20,5 +22,7 @@ router.use('/reviews', reviewRoutes);
 router.use('/disputes', disputeRoutes);
 router.use('/chat', chatRoutes);
 router.use('/admin', adminRoutes);
+router.use('/ai', aiRoutes);
+router.use('/wallet', walletRoutes);
 
 export default router;
