@@ -8,7 +8,7 @@ import { razorpayInstance } from '../configs/razorpay.config.js';
 
 const isRealRazorpay = () => {
   const keyId = process.env.RAZORPAY_KEY_ID;
-  return keyId && keyId !== 'your_razorpay_key_id';
+  return keyId && keyId !== 'your_razorpay_key_id' && keyId !== 'placeholder';
 };
 
 export const createRazorpayOrder = async (bookingId, renterId) => {
@@ -26,6 +26,11 @@ export const createRazorpayOrder = async (bookingId, renterId) => {
 
   let orderId;
   const amount = Math.round(booking.totalAmount * 100);
+  if (!Number.isFinite(amount) || amount < 100) {
+    const err = new Error('Minimum payable amount is ₹1 (100 paise)');
+    err.statusCode = 400;
+    throw err;
+  }
   const currency = 'INR';
 
   if (isRealRazorpay() && razorpayInstance) {
@@ -62,6 +67,11 @@ export const createRazorpayOrder = async (bookingId, renterId) => {
 };
 
 export const verifyPayment = async ({ bookingId, razorpayOrderId, razorpayPaymentId, razorpaySignature }) => {
+  if (!bookingId || !razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+    const err = new Error('Missing payment verification fields');
+    err.statusCode = 400;
+    throw err;
+  }
   const isMock = razorpayOrderId.startsWith('mock_');
 
   if (!isMock) {

@@ -479,7 +479,7 @@ export function ContactWithGlobe({ className }: ContactWithGlobeProps) {
       const apiUrl =
         process.env.NEXT_PUBLIC_API_URL ||
         (process.env.NODE_ENV === 'production'
-          ? 'https://rentlo-backend.vercel.app/api'
+          ? 'https://rentlo-backend-omega.vercel.app/api'
           : 'http://localhost:5000/api');
       if (apiUrl) {
         await fetch(`${apiUrl}/contact`, {

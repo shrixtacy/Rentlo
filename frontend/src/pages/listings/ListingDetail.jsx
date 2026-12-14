@@ -148,24 +148,39 @@ export default function ListingDetail() {
       const orderRes = await api.post('/payments/create-order', { bookingId: booking._id });
       const { orderId, amount, currency, keyId } = orderRes.data?.data || {};
 
-      if (keyId && keyId !== 'mock' && window.Razorpay) {
+      const resolvedKeyId =
+        keyId && keyId !== 'mock' ? keyId : import.meta.env.VITE_RAZORPAY_KEY_ID;
+
+      if (resolvedKeyId && resolvedKeyId !== 'mock' && window.Razorpay) {
         const rzp = new window.Razorpay({
-          key: keyId,
+          key: resolvedKeyId,
           amount,
           currency,
           name: 'Rentlo',
           description: listing.title,
           order_id: orderId,
-          handler: async (response) => {
-            await api.post('/payments/verify', {
-              bookingId: booking._id,
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature,
-            });
-            toast.success('Payment verified! QR Handover Pass generated.');
-            navigate('/rentals');
+          modal: {
+            ondismiss: () => {
+              toast('Payment cancelled');
+            },
           },
+          handler: async (response) => {
+            try {
+              await api.post('/payments/verify', {
+                bookingId: booking._id,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+              });
+              toast.success('Payment verified! QR Handover Pass generated.');
+              navigate('/rentals');
+            } catch (verifyErr) {
+              toast.error(verifyErr.response?.data?.message || 'Payment verification failed');
+            }
+          },
+        });
+        rzp.on('payment.failed', (resp) => {
+          toast.error(resp?.error?.description || 'Razorpay payment failed');
         });
         rzp.open();
       } else {

@@ -14,7 +14,7 @@ export function SocketProvider({ children }) {
       const SOCKET_URL = import.meta.env.VITE_API_URL
         ? import.meta.env.VITE_API_URL.replace('/api', '')
         : import.meta.env.PROD
-          ? 'https://rentlo-backend.vercel.app'
+          ? 'https://rentlo-backend-omega.vercel.app'
           : 'http://localhost:5000';
       const s = io(SOCKET_URL, { auth: { token }, transports: ['websocket'] });
       setSocket(s);
