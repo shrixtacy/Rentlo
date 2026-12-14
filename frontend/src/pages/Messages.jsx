@@ -43,14 +43,16 @@ export default function Messages() {
     fetchConversations();
   }, []);
 
-  useLiveSync(fetchConversations, { intervalMs: 4000 });
+  useLiveSync(fetchConversations, { intervalMs: 12000 });
 
   useEffect(() => {
     if (!activeId) return;
     socket?.emit('join_conversation', activeId);
 
+    let inFlight = false;
     const fetchMsgs = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || inFlight) return;
+      inFlight = true;
       api
         .get(`/chat/conversations/${activeId}/messages`)
         .then((res) => {
@@ -58,11 +60,14 @@ export default function Messages() {
           const typingIds = res.data?.data?.typingUserIds || [];
           setOtherUserTyping(typingIds.length > 0);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          inFlight = false;
+        });
     };
 
     fetchMsgs();
-    const timer = setInterval(fetchMsgs, 1500);
+    const timer = setInterval(fetchMsgs, 2500);
     const onFocus = () => fetchMsgs();
     window.addEventListener('focus', onFocus);
 
@@ -110,7 +115,7 @@ export default function Messages() {
       return;
     }
     const now = Date.now();
-    if (now - lastTypingPingRef.current > 1800) {
+    if (now - lastTypingPingRef.current > 2500) {
       lastTypingPingRef.current = now;
       sendTypingStatus(true);
     }

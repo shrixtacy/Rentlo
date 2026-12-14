@@ -21,12 +21,14 @@ export const getConversations = async (userId) => {
   const conversations = await Conversation.find({ participants: userId })
     .populate('participants', 'name avatar')
     .populate('listing', 'title images')
-    .sort({ lastMessageAt: -1 });
+    .sort({ lastMessageAt: -1 })
+    .limit(40)
+    .lean();
   return conversations;
 };
 
 export const getMessages = async (conversationId, userId, page = 1, limit = 50) => {
-  const conversation = await Conversation.findById(conversationId);
+  const conversation = await Conversation.findById(conversationId).select('participants').lean();
   if (!conversation) {
     const err = new Error('Conversation not found');
     err.statusCode = 404;
@@ -40,36 +42,43 @@ export const getMessages = async (conversationId, userId, page = 1, limit = 50) 
     throw err;
   }
 
-  const skip = (parseInt(page) - 1) * parseInt(limit);
+  const safePage = Math.max(1, parseInt(page, 10) || 1);
+  const safeLimit = Math.min(60, Math.max(1, parseInt(limit, 10) || 50));
+  const skip = (safePage - 1) * safeLimit;
   const [messages, total] = await Promise.all([
     Message.find({ conversation: conversationId })
       .sort({ createdAt: 1 })
       .skip(skip)
-      .limit(parseInt(limit)),
+      .limit(safeLimit)
+      .lean(),
     Message.countDocuments({ conversation: conversationId }),
   ]);
 
-  await Message.updateMany(
-    { conversation: conversationId, receiver: userId, isRead: false },
-    { isRead: true }
-  );
+  const hasUnread = messages.some((m) => String(m.receiver) === String(userId) && !m.isRead);
+  if (hasUnread) {
+    await Message.updateMany(
+      { conversation: conversationId, receiver: userId, isRead: false },
+      { isRead: true }
+    );
+  }
 
   return { messages, total };
 };
 
 export const sendMessage = async ({ conversationId, senderId, receiverId, listingId, content, messageType, imageUrl }) => {
+  const cleanContent = typeof content === 'string' ? content.trim().slice(0, 2000) : '';
   const message = await Message.create({
     conversation: conversationId,
     sender: senderId,
     receiver: receiverId,
     listing: listingId,
-    content,
+    content: cleanContent,
     messageType: messageType || 'text',
     imageUrl,
   });
 
   await Conversation.findByIdAndUpdate(conversationId, {
-    lastMessage: content || (messageType === 'image' ? '📷 Image' : ''),
+    lastMessage: cleanContent || (messageType === 'image' ? '📷 Image' : ''),
     lastMessageAt: new Date(),
   });
 

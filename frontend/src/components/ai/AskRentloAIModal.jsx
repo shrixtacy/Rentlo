@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { X, Sparkles, ArrowRight, Loader2, MapPin, Users } from 'lucide-react';
 import api from '../../lib/api';
@@ -27,9 +28,9 @@ export default function AskRentloAIModal({ isOpen, onClose }) {
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#111311]/55 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full max-w-lg rounded-t-[28px] sm:rounded-[28px] bg-[#F4F4EE] p-5 sm:p-6 shadow-2xl border border-[#111311]/10 max-h-[90dvh] overflow-y-auto">
+  return createPortal(
+    <div className="fixed inset-0 z-[1200] flex items-end sm:items-center justify-center bg-[#111311]/55 backdrop-blur-sm p-0 sm:p-4">
+      <div className="w-full max-w-lg rounded-t-[28px] sm:rounded-[28px] bg-[#F4F4EE] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 shadow-2xl border border-[#111311]/10 max-h-[88dvh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <button
             type="button"
@@ -135,6 +136,7 @@ export default function AskRentloAIModal({ isOpen, onClose }) {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

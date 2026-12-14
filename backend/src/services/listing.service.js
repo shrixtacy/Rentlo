@@ -69,24 +69,28 @@ export const searchListings = async ({
     query.category = category;
   }
 
-  if (q) {
-    query.$text = { $search: q };
+  if (q && typeof q === 'string') {
+    const trimmedQ = q.trim().slice(0, 80);
+    if (trimmedQ) query.$text = { $search: trimmedQ };
   }
 
   if (minPrice !== undefined || maxPrice !== undefined) {
     query.pricePerDay = {};
-    if (minPrice !== undefined) query.pricePerDay.$gte = parseFloat(minPrice);
-    if (maxPrice !== undefined) query.pricePerDay.$lte = parseFloat(maxPrice);
+    if (minPrice !== undefined) query.pricePerDay.$gte = Math.max(0, parseFloat(minPrice) || 0);
+    if (maxPrice !== undefined) query.pricePerDay.$lte = Math.max(0, parseFloat(maxPrice) || 0);
   }
 
-  const skip = (parseInt(page) - 1) * parseInt(limit);
+  const safePage = Math.max(1, parseInt(page, 10) || 1);
+  const safeLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+  const skip = (safePage - 1) * safeLimit;
 
   const [listings, total] = await Promise.all([
     Listing.find(query)
       .populate('owner', 'name userCode avatar avgRating rentalPoints itemsLentCount kycStatus')
       .sort(sort)
       .skip(skip)
-      .limit(parseInt(limit)),
+      .limit(safeLimit)
+      .lean(),
     Listing.countDocuments(query),
   ]);
 

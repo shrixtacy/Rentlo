@@ -93,7 +93,7 @@ export default function Rentals() {
     fetchBookings(false);
   }, [fetchBookings]);
 
-  useLiveSync(() => fetchBookings(true), { intervalMs: 3500 });
+  useLiveSync(() => fetchBookings(true), { intervalMs: 8000 });
 
   const handleConfirmScan = async (tokenValue) => {
     const token = (tokenValue || scanInput).trim();

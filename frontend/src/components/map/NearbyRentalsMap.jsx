@@ -211,7 +211,7 @@ export default function NearbyRentalsMap({ listings = [], hotspots = [] }) {
         </div>
       </div>
 
-      <div className="relative">
+      <div className="relative isolate">
         <div
           ref={mapContainerRef}
           className="h-[250px] sm:h-[290px] w-full rounded-[20px] overflow-hidden border border-white/15 z-0"

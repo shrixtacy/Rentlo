@@ -1,21 +1,36 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Keeps a page's data live without manual refreshes:
- * - Runs immediately on mount (if enabled)
- * - Silently re-fetches on tab visibility change, window focus, and network reconnect
- * - Polls at `intervalMs` while the tab is visible
+ * Keeps a page's data live without manual refreshes or overloading MongoDB:
+ * - In-flight lock prevents overlapping requests on slow networks
+ * - Cooldown prevents duplicate bursts on focus + visibilitychange
+ * - Silently re-fetches on tab visibility, window focus, network reconnect, and visible-tab interval
  */
-export function useLiveSync(syncFn, { intervalMs = 6000, enabled = true, deps = [] } = {}) {
+export function useLiveSync(
+  syncFn,
+  { intervalMs = 15000, minGapMs = 2000, enabled = true, deps = [] } = {}
+) {
   const fnRef = useRef(syncFn);
   fnRef.current = syncFn;
+  const inFlightRef = useRef(false);
+  const lastRunRef = useRef(0);
 
   useEffect(() => {
     if (!enabled) return;
 
-    const trigger = () => {
+    const trigger = async () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      fnRef.current?.();
+      if (inFlightRef.current) return;
+      const now = Date.now();
+      if (now - lastRunRef.current < minGapMs) return;
+
+      inFlightRef.current = true;
+      lastRunRef.current = now;
+      try {
+        await fnRef.current?.();
+      } finally {
+        inFlightRef.current = false;
+      }
     };
 
     const onVisibility = () => {
@@ -35,7 +50,7 @@ export function useLiveSync(syncFn, { intervalMs = 6000, enabled = true, deps = 
       if (timer) clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, intervalMs, ...deps]);
+  }, [enabled, intervalMs, minGapMs, ...deps]);
 }
 
 export default useLiveSync;

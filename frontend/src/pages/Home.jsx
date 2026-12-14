@@ -66,7 +66,7 @@ export default function Home() {
     loadHomeData(false);
   }, []);
 
-  useLiveSync(() => loadHomeData(true), { intervalMs: 5000 });
+  useLiveSync(() => loadHomeData(true), { intervalMs: 15000 });
 
   const featuredBooking = useMemo(
     () =>

@@ -49,7 +49,7 @@ export default function Explore() {
   }, [category, query, sortBy]);
 
   useLiveSync(() => fetchListings(true), {
-    intervalMs: 5000,
+    intervalMs: 15000,
     deps: [category, query, sortBy, user?._id],
   });
 

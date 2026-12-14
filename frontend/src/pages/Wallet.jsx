@@ -125,7 +125,7 @@ export default function Wallet() {
     loadWallet(false);
   }, []);
 
-  useLiveSync(() => loadWallet(true), { intervalMs: 6000 });
+  useLiveSync(() => loadWallet(true), { intervalMs: 20000 });
 
   const handleAction = async (e) => {
     e.preventDefault();
