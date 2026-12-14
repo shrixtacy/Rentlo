@@ -355,41 +355,6 @@ export default function LandingHomePage() {
           </div>
         </section>
 
-        {/* 5. Dark Niche Section */}
-        <ScrollReveal direction="scale">
-          <section className="rounded-[28px] bg-[var(--bg-inverse)] p-8 text-[#F2F3F0] md:p-12">
-            <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#D6F26B]">
-              ■ Built for Every Category
-            </div>
-            <h2 className="mt-2 text-[32px] font-bold tracking-tight md:text-[40px]">
-              One marketplace for creators, builders &amp; explorers
-            </h2>
-            <div className="mt-8 grid gap-5 md:grid-cols-3">
-              <div className="rounded-[20px] border border-white/10 bg-white/5 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#D6F26B]/40">
-                <div className="font-mono text-[12px] text-[#D6F26B]">01 / CREATORS &amp; FILM</div>
-                <h3 className="mt-2 text-[20px] font-semibold">Cameras, Lenses &amp; Audio</h3>
-                <p className="mt-2 text-[14px] text-[#A3A8AE]">
-                  Book cinema bodies, prime lenses, gimbals, and studio mics for your weekend shoot.
-                </p>
-              </div>
-              <div className="rounded-[20px] border border-white/10 bg-white/5 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#D6F26B]/40">
-                <div className="font-mono text-[12px] text-[#D6F26B]">02 / DIY &amp; HOME</div>
-                <h3 className="mt-2 text-[20px] font-semibold">Power Tools &amp; Ladders</h3>
-                <p className="mt-2 text-[14px] text-[#A3A8AE]">
-                  Rent drills, pressure washers, and woodworking tools without cluttering your closet.
-                </p>
-              </div>
-              <div className="rounded-[20px] border border-white/10 bg-white/5 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-[#D6F26B]/40">
-                <div className="font-mono text-[12px] text-[#D6F26B]">03 / OUTDOOR &amp; EVENTS</div>
-                <h3 className="mt-2 text-[20px] font-semibold">Camping &amp; Party Gear</h3>
-                <p className="mt-2 text-[14px] text-[#A3A8AE]">
-                  Grab 4-person tents, sleeping bags, projectors, and speakers from neighbors nearby.
-                </p>
-              </div>
-            </div>
-          </section>
-        </ScrollReveal>
-
         </div>
 
         {/* 5b. 3D Scroll-Dealt Core Pillars */}
