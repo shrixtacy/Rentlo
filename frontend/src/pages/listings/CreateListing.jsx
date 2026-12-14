@@ -188,8 +188,29 @@ export default function CreateListing() {
     if (!file) return;
     const reader = new FileReader();
     reader.onloadend = () => {
-      setPhotoPreview(reader.result);
-      setAiReport(null);
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1200;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.78);
+        setPhotoPreview(compressed);
+        setAiReport(null);
+      };
+      img.onerror = () => {
+        setPhotoPreview(reader.result);
+        setAiReport(null);
+      };
+      img.src = reader.result;
     };
     reader.readAsDataURL(file);
   };
@@ -289,7 +310,7 @@ export default function CreateListing() {
       toast.success('Item published to Rentlo!');
       navigate(`/listings/${res.data?.data?.listing?._id}`);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to publish listing');
+      toast.error(err.response?.data?.message || err.message || 'Failed to publish listing');
     } finally {
       setSubmitting(false);
     }

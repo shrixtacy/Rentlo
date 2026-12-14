@@ -42,8 +42,8 @@ if (process.env.NODE_ENV !== 'production') {
 // Raw body parser for Razorpay webhook (must be before express.json)
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '4mb' }));
+app.use(express.urlencoded({ extended: true, limit: '4mb' }));
 
 // Root & Health Check API
 app.get('/', (req, res) => {
