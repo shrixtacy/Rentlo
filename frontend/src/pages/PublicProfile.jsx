@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck, Trophy, Star, MapPin, Package } from 'lucide-react';
+import { ArrowLeft, Package } from 'lucide-react';
 import api from '../lib/api';
+import AdmitOneTicket from '../components/ui/admit-one-ticket';
 
 export default function PublicProfile() {
   const { id } = useParams();
@@ -58,58 +59,33 @@ export default function PublicProfile() {
         <h1 className="text-[20px] font-extrabold text-[#111311]">Host Profile</h1>
       </div>
 
-      {/* Public Profile Card (No confidential payment/email/phone details) */}
-      <div className="rounded-[28px] bg-[#111311] p-6 text-white shadow-pill">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            {isImageAvatar ? (
-              <img
-                src={profile.avatar}
-                alt={profile.name}
-                className="h-16 w-16 rounded-full object-cover border-2 border-[#DBFA52]"
-              />
-            ) : (
-              <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-[#DBFA52] text-[20px] font-extrabold text-[#111311]">
-                {profile.name?.slice(0, 2).toUpperCase()}
-              </span>
-            )}
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-[22px] font-extrabold">{profile.name}</h2>
-                {profile.kycStatus === 'VERIFIED' && (
-                  <ShieldCheck size={16} className="text-[#DBFA52]" />
-                )}
-              </div>
-              {profile.userCode && (
-                <div className="font-mono text-[11px] font-bold text-[#DBFA52]">
-                  ID: {profile.userCode}
-                </div>
-              )}
-              <div className="mt-1 text-[12px] text-white/70 flex items-center gap-1">
-                <MapPin size={12} />
-                {[profile.address?.full, profile.address?.city, profile.address?.state]
-                  .filter(Boolean)
-                  .join(', ') || 'Local Member'}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-[#DBFA52] px-3 py-1 text-[12px] font-extrabold text-[#111311] inline-flex items-center gap-1">
-              <Trophy size={13} /> {profile.rentalPoints || 0} pts
-            </span>
-            <span className="rounded-full bg-white/10 px-3 py-1 text-[12px] font-bold inline-flex items-center gap-1">
-              <Star size={12} className="text-[#DBFA52]" /> {profile.avgRating || 5.0}
-            </span>
-          </div>
-        </div>
-
-        {profile.bio && (
-          <p className="mt-4 rounded-[16px] bg-white/8 p-3.5 text-[13px] text-white/85">
-            {profile.bio}
-          </p>
-        )}
+      {/* Public Profile Ticket Card (No confidential payment/email/phone details) */}
+      <div className="flex flex-col items-center justify-center">
+        <AdmitOneTicket
+          name={profile.name}
+          avatar={profile.avatar}
+          email={profile.userCode ? `ID: ${profile.userCode}` : 'Verified Rentlo Member'}
+          verified={profile.kycStatus === 'VERIFIED'}
+          points={profile.rentalPoints || 0}
+          rating={profile.avgRating || 5.0}
+          address={
+            [profile.address?.full, profile.address?.city, profile.address?.state]
+              .filter(Boolean)
+              .join(', ') || 'Local Member'
+          }
+          stubText="RENTLO."
+          watermark="2026"
+        />
       </div>
+
+      {profile.bio && (
+        <div className="rounded-[22px] bg-white border border-[#111311]/8 p-4 shadow-card">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B6E68] mb-1">
+            About
+          </p>
+          <p className="text-[13px] text-[#111311] leading-relaxed">{profile.bio}</p>
+        </div>
+      )}
 
       {/* All Hosted Items (Up for Rent, Taken/Rented, or Rental Off) */}
       <div className="rounded-[26px] bg-white border border-[#111311]/8 p-5 shadow-card min-w-0 overflow-hidden">

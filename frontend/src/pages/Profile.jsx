@@ -13,14 +13,19 @@ import {
   Settings,
   Pencil,
   MapPin,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import api from '../lib/api';
 import LocationPicker from '../components/map/LocationPicker';
+import AdmitOneTicket from '../components/ui/admit-one-ticket';
 
 export default function Profile() {
   const navigate = useNavigate();
   const { user, updateUser, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
 
   const [editMode, setEditMode] = useState(false);
   const [payoutModal, setPayoutModal] = useState(false);
@@ -120,39 +125,53 @@ export default function Profile() {
 
   return (
     <div className="max-w-2xl mx-auto flex flex-col gap-5 pb-10">
-      {/* Profile Hero Card */}
-      <div className="rounded-[28px] bg-[#111311] p-6 text-white shadow-pill flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          {isImageAvatar ? (
-            <img
-              src={user.avatar}
-              alt={user?.name}
-              className="h-14 w-14 rounded-full object-cover border-2 border-[#DBFA52] shrink-0"
-            />
-          ) : (
-            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#DBFA52] text-[18px] font-extrabold text-[#111311] shrink-0">
-              {user?.name?.slice(0, 2).toUpperCase() || 'U'}
-            </span>
-          )}
+      {/* Unified Interactive Rentlo Member Pass Ticket */}
+      <div className="flex flex-col items-center justify-center pt-1">
+        <AdmitOneTicket
+          name={user?.name || 'Rentlo Member'}
+          avatar={user?.avatar}
+          email={user?.email}
+          userCode={user?.userCode}
+          verified
+          points={user?.rentalPoints || 0}
+          rating={user?.avgRating || 5.0}
+          address={[fullAddress, city, stateName, pincode].filter(Boolean).join(', ') || 'Set your address in Settings'}
+          stubText="RENTLO."
+          watermark="2026"
+        />
+      </div>
+
+      {/* Appearance / Dark Mode Toggle (Profile Only) */}
+      <div className="rounded-[24px] bg-white border border-[#111311]/8 p-4 shadow-card flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#111311] text-[#DBFA52]">
+            {theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />}
+          </span>
           <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-[22px] font-extrabold">{user?.name}</h1>
-              <ShieldCheck size={16} className="text-[#DBFA52]" />
-            </div>
-            <p className="text-[12px] text-white/70">
-              {user?.userCode ? `ID: ${user.userCode} · ` : ''}
-              {user?.email}
+            <p className="text-[14px] font-extrabold text-[#111311]">Appearance</p>
+            <p className="text-[11px] text-[#6B6E68]">
+              {theme === 'dark'
+                ? 'Dark Mode active (Lemon Green & Pitch Black)'
+                : 'Light Mode active (Cream & Charcoal)'}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-[#DBFA52] px-3 py-1 text-[12px] font-extrabold text-[#111311] inline-flex items-center gap-1">
-            <Trophy size={13} /> {user?.rentalPoints || 0} pts
-          </span>
-          <span className="rounded-full bg-white/10 px-3 py-1 text-[12px] font-bold inline-flex items-center gap-1">
-            <Star size={12} className="text-[#DBFA52]" /> {user?.avgRating || 5.0}
-          </span>
-        </div>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label="Toggle dark mode"
+          className="inline-flex items-center gap-2 rounded-full bg-[#111311] px-4 py-2 text-[12px] font-extrabold text-[#DBFA52] cursor-pointer active:scale-95 transition-transform"
+        >
+          {theme === 'dark' ? (
+            <>
+              <Sun size={14} /> Light
+            </>
+          ) : (
+            <>
+              <Moon size={14} /> Dark
+            </>
+          )}
+        </button>
       </div>
 
       {/* 3 Quick Action Buttons: Rentlo Vault (Wallet), Payment Method, Settings */}
