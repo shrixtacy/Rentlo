@@ -3,33 +3,60 @@ import bcrypt from 'bcryptjs';
 
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
+  userCode: { type: String, unique: true, sparse: true },
+  nextItemSeq: { type: Number, default: 0 },
   email: { type: String, required: true, unique: true, lowercase: true },
-  phone: { type: String, required: true },
-  passwordHash: { type: String, required: true },
-  role: { type: String, enum: ['renter', 'owner', 'both', 'admin'], default: 'renter' },
+  phone: { type: String, default: '' },
+  passwordHash: { type: String, default: '' },
+  googleId: { type: String, sparse: true },
+  role: { type: String, enum: ['renter', 'owner', 'both', 'admin'], default: 'both' },
+  bio: { type: String, default: '' },
   kycStatus: { type: String, enum: ['UNVERIFIED', 'PENDING', 'VERIFIED'], default: 'UNVERIFIED' },
   kycDocUrl: { type: String },
   kycDocType: { type: String },
   kycDocNumber: { type: String },
   avatar: { type: String },
   address: {
-    city: { type: String },
-    state: { type: String },
-    pincode: { type: String },
+    city: { type: String, default: '' },
+    state: { type: String, default: '' },
+    pincode: { type: String, default: '' },
+    full: { type: String, default: '' },
   },
   location: {
-    type: { type: String, enum: ['Point'] },
-    coordinates: [Number],
+    type: { type: String, enum: ['Point'], default: 'Point' },
+    coordinates: { type: [Number], default: [77.6412, 12.9718] },
   },
+  rentalPoints: { type: Number, default: 0 },
+  itemsLentCount: { type: Number, default: 0 },
+  itemsRentedCount: { type: Number, default: 0 },
+  walletBalance: { type: Number, default: 0 },
+  totalEarned: { type: Number, default: 0 },
+  payoutMethods: {
+    upiId: { type: String, default: '' },
+    bankAccount: {
+      accountHolder: { type: String, default: '' },
+      accountNumber: { type: String, default: '' },
+      ifsc: { type: String, default: '' },
+      bankName: { type: String, default: '' },
+    },
+  },
+  avgRating: { type: Number, default: 5.0, min: 0, max: 5 },
+  reviewCount: { type: Number, default: 0 },
   isActive: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now },
 });
 
 userSchema.index({ location: '2dsphere' });
-// email index is already created by unique:true on the field — no duplicate needed
+userSchema.index({ rentalPoints: -1 });
 
 userSchema.pre('save', async function (next) {
-  if (this.isModified('passwordHash')) {
+  if (!this.userCode && this.name) {
+    const clean = this.name.replace(/[^a-zA-Z]/g, '').toUpperCase();
+    const prefix = (clean + 'XXXX').slice(0, 4);
+    const count = await this.constructor.countDocuments();
+    this.userCode = `${prefix}${String(count + 1).padStart(4, '0')}`;
+  }
+  if (this.isModified('passwordHash') && this.passwordHash && !this.passwordHash.startsWith('$2')) {
     this.passwordHash = await bcrypt.hash(this.passwordHash, 12);
   }
   next();
