@@ -2,6 +2,21 @@ import Link from 'next/link';
 import { Button, Card } from '../../components/ui/primitives';
 import { InteractiveEnvelopeFooter, SiteHeader } from '../../components/SiteChrome';
 
+const VALUES = [
+  {
+    title: 'Access Over Ownership',
+    body: 'Why let a ₹90,000 camera, drill, or DJ speaker sit in a closet 350 days a year? Rentlo turns idle gear into neighborhood income.',
+  },
+  {
+    title: 'Verified Vice-Versa Trust',
+    body: 'Dual QR Handover & Return passes, Gemini AI condition scoring, and mutual reviews ensure both host and renter are protected at every step.',
+  },
+  {
+    title: 'Eco-Living With Real Rewards',
+    body: 'Sharing reduces manufacturing waste. Every hosted item (+20 pts), rental (+5 pts), and weekly streak (+5 pts) climbs the Rentlo Eco Leaderboard.',
+  },
+];
+
 export default function AboutPage() {
   const appUrl =
     process.env.NEXT_PUBLIC_DASHBOARD_URL ||
@@ -11,58 +26,34 @@ export default function AboutPage() {
     <div className="min-h-screen">
       <SiteHeader />
       <main className="relative z-10 bg-[var(--bg-app)] pt-20 pb-16 shadow-[0_24px_60px_rgba(0,0,0,0.14)]">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-12 px-4 py-10 md:px-8">
-        <section className="rounded-[28px] border border-[var(--line)] bg-[var(--bg-surface)] p-8 md:p-14">
+        <div className="mx-auto max-w-[1000px] px-6 py-12">
           <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-2)]">
             ■ About Rentlo
           </div>
-          <h1 className="mt-3 max-w-3xl text-[40px] font-bold leading-tight tracking-tight md:text-[56px]">
-            Peer-to-peer rental infrastructure built for local trust.
+          <h1 className="mt-2 text-[42px] font-bold tracking-tight">
+            Built for neighborhoods that share smarter.
           </h1>
-          <p className="mt-4 max-w-3xl text-[17px] leading-relaxed text-[var(--ink-2)]">
-            Millions of cameras, power tools, camping tents, and electronics sit idle in closets
-            every week while neighbors buy brand-new gear for one-off projects. Rentlo replaces
-            risky classifieds and informal cash deposits with verified identities, atomic date
-            locking, and Razorpay escrow protection.
+          <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-[var(--ink-2)]">
+            Rentlo is a hyperlocal peer-to-peer rental marketplace engineered to make borrowing and lending everyday gear—cameras, audio systems, power tools, camping kits, and electronics—as smooth as ordering dinner.
           </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <a href={`${appUrl}/login?mode=register`}>
-              <Button size="lg">Create your account</Button>
+
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {VALUES.map((v) => (
+              <Card key={v.title} className="p-6">
+                <h2 className="text-[18px] font-bold">{v.title}</h2>
+                <p className="mt-2 text-[14px] leading-relaxed text-[var(--ink-2)]">{v.body}</p>
+              </Card>
+            ))}
+          </div>
+
+          <div className="mt-10 flex flex-wrap gap-3">
+            <a href={`${appUrl}/register`}>
+              <Button size="lg">Join Rentlo Free</Button>
             </a>
             <Link href="/contact">
-              <Button size="lg" variant="secondary">
-                Contact our team
-              </Button>
+              <Button size="lg" variant="secondary">Contact Team</Button>
             </Link>
           </div>
-        </section>
-
-        <section className="grid gap-6 md:grid-cols-3">
-          <Card>
-            <div className="font-mono text-[11px] uppercase text-[var(--ink-2)]">01 / Escrow</div>
-            <h2 className="mt-2 text-[22px] font-semibold">Protected deposits &amp; payouts</h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-[var(--ink-2)]">
-              Rental fees and refundable security deposits are held securely via Razorpay until
-              pickup and return checklists are confirmed by both sides.
-            </p>
-          </Card>
-          <Card>
-            <div className="font-mono text-[11px] uppercase text-[var(--ink-2)]">02 / Affordability</div>
-            <h2 className="mt-2 text-[22px] font-semibold">Access without ownership</h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-[var(--ink-2)]">
-              Renters save up to 80% compared to buying new gear for a weekend, while owners turn
-              idle equipment into steady monthly income.
-            </p>
-          </Card>
-          <Card>
-            <div className="font-mono text-[11px] uppercase text-[var(--ink-2)]">03 / Verification</div>
-            <h2 className="mt-2 text-[22px] font-semibold">Verified community &amp; proof</h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-[var(--ink-2)]">
-              Identity checks, two-way ratings, and timestamped handover photos keep every rental
-              transparent and accountable.
-            </p>
-          </Card>
-        </section>
         </div>
       </main>
       <InteractiveEnvelopeFooter />

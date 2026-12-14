@@ -1,24 +1,47 @@
-import Link from 'next/link';
 import { Card } from '../../components/ui/primitives';
+import { InteractiveEnvelopeFooter, SiteHeader } from '../../components/SiteChrome';
 
 export default function TermsPage() {
   return (
-    <main className="mx-auto max-w-3xl p-6">
-      <Card>
-        <p className="font-mono text-[11px] uppercase text-[var(--ink-2)]">
-          Rentlo Marketplace Terms
-        </p>
-        <h1 className="mt-2 text-[28px] font-semibold">Terms of Service</h1>
-        <p className="mt-4 text-[14px] text-[var(--ink-2)]">
-          By listing or renting items on Rentlo, owners agree to provide accurate item descriptions
-          and working equipment, and renters agree to return items on time in the same condition
-          documented at handover. Security deposits are governed by the listing&apos;s handover
-          checklist and Rentlo dispute guidelines.
-        </p>
-        <Link href="/" className="mt-6 inline-block text-[14px] underline">
-          ← Back to home
-        </Link>
-      </Card>
-    </main>
+    <div className="min-h-screen">
+      <SiteHeader />
+      <main className="relative z-10 bg-[var(--bg-app)] pt-20 pb-16 shadow-[0_24px_60px_rgba(0,0,0,0.14)]">
+        <div className="mx-auto max-w-[900px] px-6 py-12">
+          <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-2)]">
+            ■ Legal
+          </div>
+          <h1 className="mt-2 text-[42px] font-bold tracking-tight">Terms &amp; Conditions</h1>
+          <p className="mt-2 text-[14px] text-[var(--ink-2)]">Last updated: December 2026</p>
+
+          <div className="mt-8 flex flex-col gap-5">
+            <Card className="p-6">
+              <h2 className="text-[18px] font-bold">1. Platform Role &amp; Eligibility</h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-[var(--ink-2)]">
+                Rentlo connects local gear owners (Hosts) and borrowers (Renters). Members must provide accurate profile details and use either Email OTP or Google OAuth authentication.
+              </p>
+            </Card>
+            <Card className="p-6">
+              <h2 className="text-[18px] font-bold">2. Commission &amp; Rentlo Vault Payouts</h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-[var(--ink-2)]">
+                Hosts select either a Per-Day model (2% platform fee) or a Per-Month model (20% platform fee). Net rental earnings are credited to the Host’s Rentlo Vault and may be withdrawn via UPI, Bank transfer, or 1:1 Gift Cards.
+              </p>
+            </Card>
+            <Card className="p-6">
+              <h2 className="text-[18px] font-bold">3. Vice-Versa QR Handover &amp; Return</h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-[var(--ink-2)]">
+                Renters must scan the Host’s Handover QR Pass at pickup to start the rental timer, and Hosts must scan the Renter’s Return QR Pass upon return to mark the booking completed and settle security deposits.
+              </p>
+            </Card>
+            <Card className="p-6">
+              <h2 className="text-[18px] font-bold">4. Damage, Extensions &amp; Conduct</h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-[var(--ink-2)]">
+                Renters are responsible for returning items in the same condition verified at pickup. Extensions require Host approval and additional payment. Fraudulent activity or bypassing platform safety checks may result in account suspension.
+              </p>
+            </Card>
+          </div>
+        </div>
+      </main>
+      <InteractiveEnvelopeFooter />
+    </div>
   );
 }

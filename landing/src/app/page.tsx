@@ -14,100 +14,149 @@ import { InstallAppButton } from '../components/InstallAppButton';
 import { CloudShader } from '../components/ui/cloud-shader';
 import MastheadReveal from '../components/originkit/ui/masthead-reveal';
 import { ScrollReveal } from '../components/ui/ScrollReveal';
+import { CardDeal, type DealCard } from '../components/ui/card-deal';
+import { FeatureBento } from '../components/ui/feature-bento';
 
 const MARQUEE_ITEMS = [
-  'Cameras & Lenses',
-  'Power Tools',
-  'Camping & Trekking',
-  'Audio & DJ Gear',
-  'Drones & Gimbals',
-  'Party & Event Gear',
-  'Projectors & Screens',
-  'Gaming Consoles',
-  'Cycling & Outdoor',
+  'Vice-Versa QR Passes',
+  '2% Daily · 20% Monthly Fee',
+  'Rentlo Vault & 1:1 Gift Cards',
+  'Gemini AI Condition Check',
+  'Live GPS Hotspots Map',
+  'WebRTC Video Meet + AI Summary',
+  'Live Chat & Typing Sync',
+  'Eco-Points Leaderboard',
+  'Installable Mobile PWA',
 ];
 
 const STICKY_FEATURES = [
   {
-    eyebrow: '01 / ESCROW PAYMENTS',
-    title: 'Razorpay-backed deposits & owner payouts',
-    body: 'Rental fees and refundable security deposits are held securely until pickup is confirmed. Owners get automated payouts after a clean return, and renters never risk unverified transfers.',
-    metric: 'Razorpay Checkout · Automated escrow release',
+    eyebrow: '01 / RENTLO VAULT & RAZORPAY',
+    title: '2% daily or 20% monthly — instant Vault payouts',
+    body: 'Renters pay via Razorpay Checkout with refundable deposits. Host earnings land directly in Rentlo Vault (98% kept on daily rentals, 80% on monthly) and withdraw to UPI, Bank, or 1:1 Gift Cards.',
+    metric: '2% Daily · 20% Monthly · 1:1 Coupons',
   },
   {
-    eyebrow: '02 / VERIFIED TRUST',
-    title: 'Identity-checked renters & local owners',
-    body: 'Every member completes profile and contact verification before listing or booking high-value gear. Transparent two-way ratings and verified badges make every handover predictable.',
-    metric: 'KYC Verified · Two-way reviews',
+    eyebrow: '02 / VICE-VERSA QR PASSES',
+    title: 'Dual QR Handover & Return Passes with mutual reviews',
+    body: 'Hosts show a Handover QR Pass for the renter to scan and start the live timer. When returning, the renter shows a Return QR Pass for the host to scan—unlocking mutual 5★ reviews.',
+    metric: 'Host QR → Timer · Renter QR → Complete',
   },
   {
-    eyebrow: '03 / INSTANT AVAILABILITY',
-    title: 'Conflict-free date range locking',
-    body: 'Selected rental dates are locked atomically at checkout so two renters can never book the same camera, drill, or tent on overlapping days.',
-    metric: 'Atomic date locks · Zero double-bookings',
+    eyebrow: '03 / GEMINI RENTLO AI',
+    title: 'AI condition scoring & natural-language gear planner',
+    body: 'Upload handover photos for instant Gemini AI condition scores, or ask Rentlo AI what you need for a party, shoot, or trek to match real nearby listings.',
+    metric: 'Gemini AI · Condition + Gear Match',
   },
   {
-    eyebrow: '04 / HANDOVER & RETURN',
-    title: 'Condition checklists with photo proof',
-    body: 'Log item condition at pickup and return with timestamped Cloudinary photos right inside your booking thread—protecting both owners and renters from unfair claims.',
-    metric: 'Pickup & return photos · Timestamped',
+    eyebrow: '04 / LIVE GPS HOTSPOTS',
+    title: 'Real-time neighborhood map & active rental hotspots',
+    body: 'Pin your exact location via GPS or map picker, filter All / Rented / Available items, and spot active rentals happening around your neighborhood.',
+    metric: 'Live GPS Map · Radius Hotspots',
   },
   {
-    eyebrow: '05 / DAMAGE PROTECTION',
-    title: 'Refundable security deposit holds',
-    body: 'Owners set custom security deposits per item. Once the owner confirms an undamaged return, the deposit is automatically released back to the renter.',
-    metric: 'Custom deposits · Fast dispute resolution',
+    eyebrow: '05 / LIVE CHAT & VIDEO MEET',
+    title: 'Instant chat with typing indicators & AI call summaries',
+    body: 'Message hosts with real-time typing status, hop on a WebRTC Video Meet with live audio transcription, and save Gemini AI meeting summaries straight into chat.',
+    metric: 'Live Sync · Video Meet · AI Summary',
   },
   {
-    eyebrow: '06 / LOCAL DISCOVERY',
-    title: 'Neighborhood pickup & direct chat',
-    body: 'Filter listings by category, daily rate, and distance to find gear minutes away. Coordinate pickup windows and ask questions directly in-app without sharing personal numbers.',
-    metric: 'City & radius filters · In-app messaging',
+    eyebrow: '06 / ECO-POINTS & PWA',
+    title: 'Earn Eco-Points on every share, built as a fast PWA',
+    body: 'Get +10 pts on signup, +20 pts per hosted item, +5 pts per rental, and +5 pts for 7-day streaks. Enjoy auto-saved drafts, dark/light mode, and a gyroscope member card.',
+    metric: 'Leaderboard · Auto-Drafts · PWA',
   },
 ];
 
 const STACK_CARDS = [
   {
     step: '01 / RENTER FLOW',
-    title: 'Browse local gear & book in seconds',
-    desc: 'Search cameras, tools, camping tents, or party speakers near you, pick your rental dates, review the transparent daily rate and refundable deposit, and pay securely via Razorpay.',
-    bullets: ['Instant date availability', 'Transparent deposit breakdown', 'Verified owner profiles'],
-    previewTitle: 'rentlo.app/explore/cameras',
-    previewLines: ['Sony A7 IV Body · ₹1,400 / day', 'Deposit: ₹5,000 (Refundable)', 'Pickup: Indiranagar · 1.4 km away'],
+    title: 'Discover nearby gear, verify with AI & scan to start',
+    desc: 'Browse the live GPS map, ask Gemini Rentlo AI for gear, inspect condition scores, pay securely via Razorpay, and scan the host’s Handover QR Pass to start your live rental timer.',
+    bullets: ['Live GPS Hotspots', 'Razorpay + Deposit Hold', 'QR Handover & Extension Requests'],
+    previewTitle: 'rentlo.app/rentals',
+    previewLines: ['Audiohead · 00d 23h 59m remaining', 'Return QR Pass: RTN-9F2A1C', 'Extend +1d or Return Item anytime'],
     bg: 'bg-[var(--bg-surface)] text-[var(--ink)]',
   },
   {
-    step: '02 / OWNER DASHBOARD',
-    title: 'Manage listings, bookings & payouts in one place',
-    desc: 'List idle equipment in under two minutes with Cloudinary photo uploads, set daily or weekend rates, approve incoming requests, and track monthly rental earnings.',
-    bullets: ['Availability calendar', 'One-click approve & handover', 'Earnings & payout history'],
-    previewTitle: 'rentlo.app/dashboard/listings',
-    previewLines: ['Active: DJI Mini 4 Pro (Booked)', 'Pending: Bosch Hammer Drill', 'Payout: ₹6,800 cleared'],
+    step: '02 / HOST VAULT & CONTROL',
+    title: 'Choose Daily (2%) or Monthly (20%) & withdraw to UPI or Bank',
+    desc: 'Host items with unique tracking IDs (e.g. SHRI00010001), auto-saved drafts, and instant On-Rent / Off-Rent toggles. Watch earnings hit your interactive Rentlo Vault card.',
+    bullets: ['Unique Item IDs', 'Auto-Saved Listing Drafts', 'UPI, Bank & 1:1 Gift Cards'],
+    previewTitle: 'rentlo.app/wallet',
+    previewLines: ['Vault Balance: ₹4,900 (98% kept)', 'Withdraw: UPI / Bank / Amazon 1:1', '+20 Eco-Points awarded on host'],
     bg: 'bg-[var(--bg-muted)] text-[var(--ink)]',
   },
   {
-    step: '03 / TRUST & SAFETY',
-    title: 'Photo-verified handovers & escrow protection',
-    desc: 'Every rental includes a structured pickup and return checklist. Both parties confirm item condition in-app before escrow funds and deposits are settled.',
-    bullets: ['Pickup photo log', 'Escrow deposit hold', 'Dedicated dispute desk'],
-    previewTitle: 'Handover Checklist',
-    previewLines: ['[✓] Lens & sensor inspected', '[✓] 2x batteries + charger', '[✓] Escrow deposit locked'],
+    step: '03 / TRUST & MUTUAL FEEDBACK',
+    title: 'Vice-versa QR verification & mutual 5★ ratings',
+    desc: 'No rental completes until the host scans the renter’s Return QR Pass. Only then are deposits settled and both renter and host prompted to rate each other.',
+    bullets: ['Return QR Verification', 'Mutual Renter & Host Reviews', 'Gyroscope Member Pass'],
+    previewTitle: 'Handover & Return Loop',
+    previewLines: ['[✓] Handover QR scanned → Timer live', '[✓] Return QR scanned → Deposit settled', '[✓] Mutual 5★ reviews unlocked'],
     bg: 'bg-[var(--accent)] text-[#1B2200]',
   },
 ];
 
+const DEAL_PILLARS: { title: string; tag: string; line: string }[] = [
+  {
+    title: 'Vice-Versa QR',
+    tag: '01 · HANDOVER',
+    line: 'Host QR starts the timer. Renter Return QR completes the trip & unlocks mutual reviews.',
+  },
+  {
+    title: 'Rentlo Vault',
+    tag: '02 · 2% / 20% FEE',
+    line: 'Keep 98% on daily rentals or 80% monthly. Cash out via UPI, Bank, or 1:1 gift cards.',
+  },
+  {
+    title: 'Gemini AI',
+    tag: '03 · VERIFIED',
+    line: 'Instant photo condition scores, smart gear matching, and Video Meet AI summaries.',
+  },
+  {
+    title: 'Live GPS Map',
+    tag: '04 · HYPERLOCAL',
+    line: 'Spot available gear and active rental hotspots around your neighborhood in real time.',
+  },
+];
+
+const DEAL_CARDS: DealCard[] = DEAL_PILLARS.map((c) => ({
+  label: `${c.title}: ${c.line}`,
+  content: (
+    <div className="h-full w-full bg-[var(--deal-bg,#FFFFFF)] text-[var(--deal-ink,#111311)] [container-type:size]">
+      <div className="flex h-full flex-col justify-between p-[6cqw]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-[3.1cqw] font-bold uppercase tracking-[0.12em] text-[var(--deal-mute,#5B6058)]">
+            {c.tag}
+          </span>
+          <span className="inline-block h-[2.8cqw] w-[2.8cqw] rounded-full bg-[#DBFA52] ring-1 ring-black/15" />
+        </div>
+        <div>
+          <div className="text-[7.5cqw] font-bold leading-none tracking-[-0.03em]">
+            {c.title}
+          </div>
+          <p className="mt-[2.5cqw] max-w-[88%] text-[3.6cqw] leading-[1.35] text-[var(--deal-mute,#5B6058)]">
+            {c.line}
+          </p>
+        </div>
+      </div>
+    </div>
+  ),
+}));
+
 const FAQS = [
   {
-    q: 'How do security deposits work on Rentlo?',
-    a: 'Owners set a refundable deposit per listing. The deposit is held securely during your rental period and released automatically once the item is returned in good condition.',
+    q: 'How do Vice-Versa QR Passes work?',
+    a: 'After Razorpay checkout, the host shows a Handover QR Pass which the renter scans to start the live rental timer. When returning the item, the renter taps Return Item to display their Return QR Pass—once the host scans it, the rental completes and both parties unlock mutual reviews.',
   },
   {
-    q: 'What can I list or rent on Rentlo?',
-    a: 'Anything from DSLR cameras, lenses, drones, and audio gear to power tools, camping tents, projectors, and event equipment—all from verified people nearby.',
+    q: 'What are Rentlo’s platform fees and Vault payouts?',
+    a: 'Joining Rentlo is ₹0. Hosts choose Per-Day (2% platform fee — keep 98%) or Per-Month (20% platform fee — keep 80%). Earnings go straight to your Rentlo Vault wallet, where you can withdraw to UPI, a bank account, or redeem 1:1 gift cards.',
   },
   {
-    q: 'How much does it cost to join Rentlo?',
-    a: 'Creating an account and browsing or renting items is ₹0. Casual owners can list up to 3 items free, or upgrade to Owner Plus (₹499/mo) and Rental Studio (₹1,499/mo) for lower platform fees and higher limits.',
+    q: 'How do Eco-Points, Auto-Drafts, and the PWA work?',
+    a: 'You earn +10 pts on signup, +20 pts per hosted item, +5 pts per rental, and +5 pts for 7-day active streaks. Listing forms auto-save drafts offline, and you can install Rentlo as a standalone mobile PWA with dark/light mode and a gyroscope member card.',
   },
 ];
 
@@ -341,6 +390,60 @@ export default function LandingHomePage() {
           </section>
         </ScrollReveal>
 
+        </div>
+
+        {/* 5b. 3D Scroll-Dealt Core Pillars */}
+        <div className="mt-16">
+          <CardDeal cards={DEAL_CARDS} tint="#DBFA52" tintInk="#111311" curl={95}>
+            <div className="absolute inset-0 bg-[#0B160C]" />
+            <div
+              className="absolute inset-x-[-20%] bottom-0 h-[110svh]"
+              style={{
+                opacity: 'calc(0.1 + var(--form) * 0.9)',
+                translate: '0 calc((1 - var(--form)) * 18svh)',
+              }}
+            >
+              <div className="absolute inset-0 bg-[radial-gradient(55%_62%_at_50%_100%,#f3ffc2_0%,#dbfa52_20%,#7fa618_42%,#214417_68%,#0b160c_92%,transparent_98%)]" />
+            </div>
+            <div
+              className="absolute inset-x-0 bottom-0 h-[22svh] bg-[linear-gradient(180deg,rgba(244,244,238,0)_0%,rgba(244,244,238,0.25)_45%,var(--bg-app)_100%)]"
+              style={{ opacity: 'clamp(0, (var(--form) - 0.65) * 2.8, 1)' }}
+            />
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-[6svh] text-center text-white">
+              <div
+                style={{
+                  opacity: 'clamp(0, 1 - (var(--p) - 0.01) * 11, 1)',
+                  translate: '0 calc(clamp(0, var(--p) - 0.01, 0.1) * -60svh)',
+                  filter: 'blur(calc(clamp(0, var(--p) - 0.01, 0.1) * 60px))',
+                }}
+              >
+                <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#DBFA52]">
+                  ■ RENTLO ENGINE
+                </div>
+                <h2 className="mt-2 text-[clamp(2.2rem,5.5vw,4.2rem)] font-bold leading-[1.03] tracking-[-0.035em]">
+                  <span className="block">Four Pillars. Zero Friction.</span>
+                  <span className="block text-white/60">Scroll to Deal Them.</span>
+                </h2>
+              </div>
+            </div>
+          </CardDeal>
+        </div>
+
+        {/* 5c. Interactive Feature Bento */}
+        <div className="overflow-hidden">
+          <FeatureBento
+            eyebrow="Everything built in"
+            headline="Less friction. More sharing."
+            description="Rentlo Vault, vice-versa QR passes, Gemini AI checks, live GPS hotspots, and real-time chat—all inside one installable PWA."
+            accentColor="#DBFA52"
+            backgroundColor="#111311"
+            surfaceColor="#181B18"
+            textColor="#FAFAFA"
+            spotlight
+          />
+        </div>
+
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-20 px-4 pt-16 md:px-8">
         {/* 6. Multi-Currency Pricing Preview */}
         <section id="pricing" className="flex flex-col gap-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
