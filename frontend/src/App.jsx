@@ -113,7 +113,7 @@ import { ThemeProvider } from './context/ThemeContext';
 export default function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter basename="/app">
+      <BrowserRouter>
         <AuthProvider>
           <PwaInstallBanner />
           <AppRoutes />

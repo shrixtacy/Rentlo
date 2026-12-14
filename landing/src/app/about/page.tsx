@@ -3,7 +3,7 @@ import { Button, Card } from '../../components/ui/primitives';
 import { InteractiveEnvelopeFooter, SiteHeader } from '../../components/SiteChrome';
 
 export default function AboutPage() {
-  const appUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL || '/app';
+  const appUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL || 'http://localhost:5173';
 
   return (
     <div className="min-h-screen">
