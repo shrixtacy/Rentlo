@@ -1,0 +1,8 @@
+<svg width="420" height="110" viewBox="0 0 420 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="420" height="110" rx="28" fill="#111311"/>
+  <rect x="24" y="25" width="60" height="60" rx="18" fill="#DBFA52"/>
+  <path d="M54 39L57.8 48.2L67 52L57.8 55.8L54 65L50.2 55.8L41 52L50.2 48.2L54 39Z" fill="#111311"/>
+  <text x="104" y="64" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="44" font-weight="800" letter-spacing="-1.5">Rentlo</text>
+  <rect x="242" y="54" width="10" height="10" rx="2" transform="rotate(45 242 54)" fill="#DBFA52"/>
+  <text x="106" y="84" fill="#A3A8AE" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" letter-spacing="1.8">PEER-TO-PEER RENTAL MARKETPLACE</text>
+</svg>
