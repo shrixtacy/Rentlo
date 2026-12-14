@@ -37,7 +37,7 @@ type Props = {
   className?: string;
 };
 
-const SEG = 24;
+const SEG = 10;
 const HALF = SEG / 2;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -127,7 +127,7 @@ export function CardDeal({
   columns = 2,
   aspect = 0.6,
   radius = 24,
-  length = 3.6,
+  length = 2.2,
   tint = "#DBFA52",
   tintInk = "#111311",
   curl = 100,

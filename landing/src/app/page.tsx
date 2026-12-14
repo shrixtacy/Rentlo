@@ -100,24 +100,24 @@ const STACK_CARDS = [
 
 const DEAL_PILLARS: { title: string; tag: string; line: string }[] = [
   {
-    title: 'Vice-Versa QR',
-    tag: '01 · HANDOVER',
-    line: 'Host QR starts the timer. Renter Return QR completes the trip & unlocks mutual reviews.',
+    title: 'Borrow Nearby',
+    tag: '01 · FOR RENTERS',
+    line: 'Rent cameras, speakers, tools & travel gear minutes away—instead of buying new for one weekend.',
   },
   {
-    title: 'Rentlo Vault',
-    tag: '02 · 2% / 20% FEE',
-    line: 'Keep 98% on daily rentals or 80% monthly. Cash out via UPI, Bank, or 1:1 gift cards.',
+    title: 'Earn From Idle Gear',
+    tag: '02 · FOR HOSTS',
+    line: 'Turn unused electronics & tools into income. Keep 98% on daily rentals or 80% monthly in Vault.',
   },
   {
-    title: 'Gemini AI',
-    tag: '03 · VERIFIED',
-    line: 'Instant photo condition scores, smart gear matching, and Video Meet AI summaries.',
+    title: 'Two-Way QR Trust',
+    tag: '03 · SAFE HANDOVER',
+    line: 'Host QR starts your rental timer; Renter Return QR completes it, settles deposits & unlocks 5★ reviews.',
   },
   {
-    title: 'Live GPS Map',
-    tag: '04 · HYPERLOCAL',
-    line: 'Spot available gear and active rental hotspots around your neighborhood in real time.',
+    title: 'AI + Live GPS Map',
+    tag: '04 · SMART MATCHING',
+    line: 'Ask Gemini AI for gear, inspect condition scores, chat live & spot active rentals on your neighborhood map.',
   },
 ];
 
@@ -173,7 +173,7 @@ export default function LandingHomePage() {
         text="RENTLO"
         background="#0F3D1E"
         textColor="#D6F26B"
-        minTime={2.4}
+        minTime={1.1}
         font={{
           fontFamily: '"Cabinet Grotesk", system-ui, sans-serif',
           fontWeight: 700,
@@ -194,7 +194,7 @@ export default function LandingHomePage() {
             speed={0.9}
           />
           <div className="relative z-10 mx-auto flex max-w-[1440px] flex-col gap-8 px-4 md:px-8">
-            <div className="rounded-[24px] border border-[#0F3D1E]/15 bg-gradient-to-br from-[#D6F26B]/90 via-[#E5F6B5]/90 to-[#D4F0EC]/90 p-6 text-[#1B2200] shadow-[var(--shadow-raised)] backdrop-blur-md md:p-12">
+            <div className="rounded-[24px] border border-[#0F3D1E]/15 bg-gradient-to-br from-[#D6F26B]/95 via-[#E5F6B5]/95 to-[#D4F0EC]/95 p-6 text-[#1B2200] shadow-[var(--shadow-raised)] md:p-12">
               <div className="grid items-center gap-10 md:grid-cols-[1.25fr_0.75fr]">
                 <div>
                   <div className="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em]">
@@ -221,7 +221,7 @@ export default function LandingHomePage() {
                   </div>
                 </div>
 
-                <div className="rounded-[24px] border border-[#0F3D1E]/15 bg-white/85 p-6 backdrop-blur">
+                <div className="rounded-[24px] border border-[#0F3D1E]/15 bg-white/95 p-6">
                   <div className="font-mono text-[11px] uppercase tracking-wider text-[#0F3D1E]">
                     Live Rental Engine
                   </div>
@@ -244,7 +244,7 @@ export default function LandingHomePage() {
             </div>
 
             {/* 2. Marquee Strip inside CloudShader */}
-            <div className="overflow-hidden rounded-[20px] border border-white/40 bg-white/75 py-4 shadow-sm backdrop-blur-md">
+            <div className="overflow-hidden rounded-[20px] border border-white/40 bg-white/95 py-4 shadow-sm">
               <div className="animate-marquee">
                 {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
                   <span
@@ -259,6 +259,40 @@ export default function LandingHomePage() {
             </div>
           </div>
         </section>
+
+        {/* 2. 3D Scroll-Dealt Core Pillars (Second Section) */}
+        <CardDeal cards={DEAL_CARDS} tint="#DBFA52" tintInk="#111311" curl={75} length={2.2}>
+          <div className="absolute inset-0 bg-[#0B160C]" />
+          <div
+            className="absolute inset-x-[-20%] bottom-0 h-[110svh]"
+            style={{
+              opacity: 'calc(0.12 + var(--form) * 0.88)',
+              transform: 'translate3d(0, calc((1 - var(--form)) * 18svh), 0)',
+            }}
+          >
+            <div className="absolute inset-0 bg-[radial-gradient(55%_62%_at_50%_100%,#f3ffc2_0%,#dbfa52_20%,#7fa618_42%,#214417_68%,#0b160c_92%,transparent_98%)]" />
+          </div>
+          <div
+            className="absolute inset-x-0 bottom-0 h-[22svh] bg-[linear-gradient(180deg,rgba(244,244,238,0)_0%,rgba(244,244,238,0.25)_45%,var(--bg-app)_100%)]"
+            style={{ opacity: 'clamp(0, (var(--form) - 0.65) * 2.8, 1)' }}
+          />
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-[6svh] text-center text-white">
+            <div
+              style={{
+                opacity: 'clamp(0, 1 - (var(--p) - 0.01) * 11, 1)',
+                transform: 'translate3d(0, calc(clamp(0, var(--p) - 0.01, 0.1) * -40svh), 0)',
+              }}
+            >
+              <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#DBFA52]">
+                ■ WHAT RENTLO DOES
+              </div>
+              <h2 className="mt-2 text-[clamp(2.2rem,5.5vw,4.2rem)] font-bold leading-[1.03] tracking-[-0.035em]">
+                <span className="block">Four Pillars. Zero Friction.</span>
+                <span className="block text-white/65">Borrow Nearby or Earn From Gear.</span>
+              </h2>
+            </div>
+          </div>
+        </CardDeal>
 
         <div className="mx-auto flex max-w-[1440px] flex-col gap-20 px-4 pt-12 md:px-8">
 
@@ -355,43 +389,6 @@ export default function LandingHomePage() {
           </div>
         </section>
 
-        </div>
-
-        {/* 5b. 3D Scroll-Dealt Core Pillars */}
-        <div className="mt-16">
-          <CardDeal cards={DEAL_CARDS} tint="#DBFA52" tintInk="#111311" curl={95}>
-            <div className="absolute inset-0 bg-[#0B160C]" />
-            <div
-              className="absolute inset-x-[-20%] bottom-0 h-[110svh]"
-              style={{
-                opacity: 'calc(0.1 + var(--form) * 0.9)',
-                translate: '0 calc((1 - var(--form)) * 18svh)',
-              }}
-            >
-              <div className="absolute inset-0 bg-[radial-gradient(55%_62%_at_50%_100%,#f3ffc2_0%,#dbfa52_20%,#7fa618_42%,#214417_68%,#0b160c_92%,transparent_98%)]" />
-            </div>
-            <div
-              className="absolute inset-x-0 bottom-0 h-[22svh] bg-[linear-gradient(180deg,rgba(244,244,238,0)_0%,rgba(244,244,238,0.25)_45%,var(--bg-app)_100%)]"
-              style={{ opacity: 'clamp(0, (var(--form) - 0.65) * 2.8, 1)' }}
-            />
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-[6svh] text-center text-white">
-              <div
-                style={{
-                  opacity: 'clamp(0, 1 - (var(--p) - 0.01) * 11, 1)',
-                  translate: '0 calc(clamp(0, var(--p) - 0.01, 0.1) * -60svh)',
-                  filter: 'blur(calc(clamp(0, var(--p) - 0.01, 0.1) * 60px))',
-                }}
-              >
-                <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#DBFA52]">
-                  ■ RENTLO ENGINE
-                </div>
-                <h2 className="mt-2 text-[clamp(2.2rem,5.5vw,4.2rem)] font-bold leading-[1.03] tracking-[-0.035em]">
-                  <span className="block">Four Pillars. Zero Friction.</span>
-                  <span className="block text-white/60">Scroll to Deal Them.</span>
-                </h2>
-              </div>
-            </div>
-          </CardDeal>
         </div>
 
         {/* 5c. Interactive Feature Bento */}
