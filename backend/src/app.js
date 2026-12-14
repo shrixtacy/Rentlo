@@ -3,12 +3,23 @@ import cors from 'cors';
 import morgan from 'morgan';
 import routes from './routes/index.js';
 import { errorMiddleware } from './middlewares/error.middleware.js';
+import { connectDB } from './configs/db.config.js';
 
 const app = express();
 
+// Ensure DB connection is ready in serverless (Vercel) and long-running environments
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Global Middlewares
 app.use(cors({
-  origin: process.env.CLIENT_URL || '*',
+  origin: process.env.CLIENT_URL || process.env.FRONTEND_URL || '*',
   credentials: true,
 }));
 

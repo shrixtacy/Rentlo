@@ -11,7 +11,9 @@ export function SocketProvider({ children }) {
 
   useEffect(() => {
     if (isAuthenticated && token) {
-      const SOCKET_URL = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
+      const SOCKET_URL = import.meta.env.VITE_API_URL
+        ? import.meta.env.VITE_API_URL.replace('/api', '')
+        : window.location.origin;
       const s = io(SOCKET_URL, { auth: { token }, transports: ['websocket'] });
       setSocket(s);
       s.on('connect', () => setConnected(true));

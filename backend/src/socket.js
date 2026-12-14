@@ -3,7 +3,7 @@ import { Server } from 'socket.io';
 export function initSocket(httpServer) {
   const io = new Server(httpServer, {
     cors: {
-      origin: process.env.CLIENT_URL || '*',
+      origin: process.env.CLIENT_URL || process.env.FRONTEND_URL || '*',
       credentials: true,
     },
   });
