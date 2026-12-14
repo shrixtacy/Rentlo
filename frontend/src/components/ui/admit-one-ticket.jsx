@@ -551,15 +551,24 @@ export function TiltCard({ children, clipPath, maxTilt = 20, scale = 1.03, glare
   const currentRef = useRef({ dx: 0, dy: 0 });
   const rafRef = useRef(null);
 
-  // Smooth physics loop for both pointer & mobile gyroscope tilt + shiny glare
+  // Smooth physics loop: continuous ambient float + gyro/pointer tilt + shiny glare immediately on load
   useEffect(() => {
     let running = true;
-    const tick = () => {
+    const start = performance.now();
+    const tick = (now) => {
       if (!running) return;
       const t = targetRef.current;
       const c = currentRef.current;
-      c.dx += (t.dx - c.dx) * 0.16;
-      c.dy += (t.dy - c.dy) * 0.16;
+
+      // Subtle continuous idle float when no active gyro/pointer input so card is always alive
+      const elapsed = (now - start) * 0.0014;
+      const idleDx = Math.sin(elapsed) * 0.28;
+      const idleDy = Math.cos(elapsed * 0.85) * 0.22;
+      const goalDx = t.active ? t.dx : idleDx;
+      const goalDy = t.active ? t.dy : idleDy;
+
+      c.dx += (goalDx - c.dx) * 0.14;
+      c.dy += (goalDy - c.dy) * 0.14;
 
       const el = cardRef.current;
       if (el) {
@@ -586,7 +595,7 @@ export function TiltCard({ children, clipPath, maxTilt = 20, scale = 1.03, glare
     };
   }, [maxTilt, scale, glare]);
 
-  // Mobile gyroscope listener: tilt left -> turn card right, tilt right -> turn card left
+  // Mobile gyroscope listener: active immediately on Android, and unlocks on first touch anywhere on iOS
   useEffect(() => {
     const handleOrientation = (e) => {
       if (e.gamma == null || e.beta == null) return;
@@ -596,47 +605,40 @@ export function TiltCard({ children, clipPath, maxTilt = 20, scale = 1.03, glare
       targetRef.current = { dx, dy, active: true };
     };
 
-    if (
+    const needsPermission =
       typeof window !== 'undefined' &&
       'DeviceOrientationEvent' in window &&
-      typeof window.DeviceOrientationEvent.requestPermission !== 'function'
-    ) {
-      window.addEventListener('deviceorientation', handleOrientation, true);
+      typeof window.DeviceOrientationEvent.requestPermission === 'function';
+
+    if (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window && !needsPermission) {
+      window.addEventListener('deviceorientation', handleOrientation);
     }
 
-    return () => {
-      window.removeEventListener('deviceorientation', handleOrientation, true);
-    };
-  }, []);
-
-  const requestGyroOnTap = useCallback(async () => {
-    if (
-      typeof window !== 'undefined' &&
-      'DeviceOrientationEvent' in window &&
-      typeof window.DeviceOrientationEvent.requestPermission === 'function'
-    ) {
+    const unlockIos = async () => {
+      if (!needsPermission) return;
       try {
         const perm = await window.DeviceOrientationEvent.requestPermission();
         if (perm === 'granted') {
-          window.addEventListener(
-            'deviceorientation',
-            (e) => {
-              if (e.gamma == null || e.beta == null) return;
-              const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-              targetRef.current = {
-                dx: clamp(-e.gamma / 18, -1, 1),
-                dy: clamp((e.beta - 42) / 20, -1, 1),
-                active: true,
-              };
-            },
-            true
-          );
+          window.addEventListener('deviceorientation', handleOrientation);
         }
       } catch {
         // Ignore if user declines motion access
       }
+    };
+
+    if (needsPermission) {
+      window.addEventListener('touchstart', unlockIos, { once: true, passive: true });
+      window.addEventListener('pointerdown', unlockIos, { once: true, passive: true });
     }
+
+    return () => {
+      window.removeEventListener('deviceorientation', handleOrientation);
+      window.removeEventListener('touchstart', unlockIos);
+      window.removeEventListener('pointerdown', unlockIos);
+    };
   }, []);
+
+  const requestGyroOnTap = useCallback(() => {}, []);
 
   const onMove = useCallback((e) => {
     const el = cardRef.current;
