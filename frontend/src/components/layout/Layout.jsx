@@ -2,10 +2,20 @@ import React from 'react';
 import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
 import Header from './Header';
+import GradientBars from '../ui/gradient-bars-background';
 
 export default function Layout({ children }) {
   return (
-    <div className="min-h-screen bg-[#F4F4EE] text-[#111311] overflow-x-hidden">
+    <div className="relative min-h-screen bg-[#F4F4EE] text-[#111311] overflow-x-hidden">
+      {/* Bottom-to-above-mid animated Lemon Green gradient bars behind all content */}
+      <GradientBars
+        numBars={15}
+        gradientFrom="rgba(219, 250, 82, 0.92)"
+        gradientTo="transparent"
+        animationDuration={2.4}
+        className="fixed bottom-0 inset-x-0 h-[58vh] z-0"
+      />
+
       {/* Desktop sidebar */}
       <Sidebar />
 
@@ -13,7 +23,7 @@ export default function Layout({ children }) {
       <Header />
 
       {/* Main content */}
-      <main className="lg:ml-64 min-h-screen pb-28 lg:pb-10 w-full lg:w-auto min-w-0">
+      <main className="relative z-10 lg:ml-64 min-h-screen pb-28 lg:pb-10 w-full lg:w-auto min-w-0">
         <div className="mx-auto w-full max-w-[1160px] px-4 pt-3 lg:px-8 lg:pt-6 min-w-0">
           {children}
         </div>

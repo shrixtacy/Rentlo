@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useApi } from '../../hooks/useApi';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
+import GradientBars from '../../components/ui/gradient-bars-background';
 
 function getPasswordStrength(password) {
   if (!password) return { label: '', color: '', width: '0%' };
@@ -103,12 +104,19 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4 py-8">
+    <div className="relative min-h-screen flex items-center justify-center bg-background px-4 py-8 overflow-hidden">
+      <GradientBars
+        numBars={15}
+        gradientFrom="rgba(219, 250, 82, 0.88)"
+        gradientTo="transparent"
+        animationDuration={2.4}
+        className="fixed bottom-0 inset-x-0 h-[58vh] z-0"
+      />
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="w-full max-w-sm"
+        className="relative z-10 w-full max-w-sm"
       >
         {/* Logo */}
         <div className="text-center mb-8">

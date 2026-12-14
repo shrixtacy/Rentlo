@@ -14,7 +14,11 @@ export const connectDB = async () => {
         serverSelectionTimeoutMS: 5000,
       });
       console.log('MongoDB Atlas connected');
-      await seedIfEmpty();
+      try {
+        await seedIfEmpty();
+      } catch (seedErr) {
+        console.warn('Seed skipped:', seedErr.message);
+      }
     } catch (atlasErr) {
       if (process.env.VERCEL) {
         connectPromise = null;

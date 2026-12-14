@@ -544,7 +544,7 @@ export function TicketCard({
   );
 }
 
-export function TiltCard({ children, clipPath, maxTilt = 11, scale = 1.02, glare = 0.36, className = '' }) {
+export function TiltCard({ children, clipPath, maxTilt = 20, scale = 1.03, glare = 0.4, className = '' }) {
   const cardRef = useRef(null);
   const glareRef = useRef(null);
   const targetRef = useRef({ dx: 0, dy: 0, active: false });
@@ -558,22 +558,22 @@ export function TiltCard({ children, clipPath, maxTilt = 11, scale = 1.02, glare
       if (!running) return;
       const t = targetRef.current;
       const c = currentRef.current;
-      c.dx += (t.dx - c.dx) * 0.14;
-      c.dy += (t.dy - c.dy) * 0.14;
+      c.dx += (t.dx - c.dx) * 0.16;
+      c.dy += (t.dy - c.dy) * 0.16;
 
       const el = cardRef.current;
       if (el) {
         const s = t.active ? scale : 1;
-        el.style.transform = `perspective(1200px) rotateX(${(-c.dy * maxTilt).toFixed(2)}deg) rotateY(${(c.dx * maxTilt).toFixed(2)}deg) scale(${s})`;
+        el.style.transform = `perspective(900px) translate3d(${(c.dx * 10).toFixed(1)}px, ${(c.dy * 8).toFixed(1)}px, 0) rotateX(${(-c.dy * maxTilt).toFixed(2)}deg) rotateY(${(c.dx * maxTilt).toFixed(2)}deg) scale(${s})`;
       }
 
       if (glareRef.current) {
         const gx = (c.dx * 0.5 + 0.5) * 100;
         const gy = (c.dy * 0.5 + 0.5) * 100;
-        const angle = 115 + c.dx * 35;
+        const angle = 115 + c.dx * 40;
         glareRef.current.style.background = `
-          radial-gradient(45% 60% at ${gx}% ${gy}%, rgba(255,255,255,${glare}) 0%, rgba(255,255,255,0) 70%),
-          linear-gradient(${angle}deg, transparent 22%, rgba(255,255,255,0.28) 48%, rgba(255,255,255,0.06) 54%, transparent 72%)
+          radial-gradient(48% 62% at ${gx}% ${gy}%, rgba(255,255,255,${glare}) 0%, rgba(255,255,255,0) 70%),
+          linear-gradient(${angle}deg, transparent 20%, rgba(255,255,255,0.32) 48%, rgba(255,255,255,0.08) 55%, transparent 74%)
         `;
       }
 
@@ -586,13 +586,13 @@ export function TiltCard({ children, clipPath, maxTilt = 11, scale = 1.02, glare
     };
   }, [maxTilt, scale, glare]);
 
-  // Mobile gyroscope listener (Android automatic, iOS via tap permission)
+  // Mobile gyroscope listener: tilt left -> turn card right, tilt right -> turn card left
   useEffect(() => {
     const handleOrientation = (e) => {
       if (e.gamma == null || e.beta == null) return;
       const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-      const dx = clamp(e.gamma / 28, -1, 1);
-      const dy = clamp((e.beta - 42) / 28, -1, 1);
+      const dx = clamp(-e.gamma / 18, -1, 1);
+      const dy = clamp((e.beta - 42) / 20, -1, 1);
       targetRef.current = { dx, dy, active: true };
     };
 
@@ -624,8 +624,8 @@ export function TiltCard({ children, clipPath, maxTilt = 11, scale = 1.02, glare
               if (e.gamma == null || e.beta == null) return;
               const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
               targetRef.current = {
-                dx: clamp(e.gamma / 28, -1, 1),
-                dy: clamp((e.beta - 42) / 28, -1, 1),
+                dx: clamp(-e.gamma / 18, -1, 1),
+                dy: clamp((e.beta - 42) / 20, -1, 1),
                 active: true,
               };
             },
