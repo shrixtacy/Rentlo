@@ -119,6 +119,7 @@ export default function IncomingCallBanner() {
           onClose={() => setActiveCall(null)}
           roomId={activeCall.roomId}
           listingTitle={activeCall.listingTitle}
+          targetUserId={activeCall.caller?._id}
         />
       )}
     </>

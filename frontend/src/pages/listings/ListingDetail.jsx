@@ -147,7 +147,7 @@ export default function ListingDetail() {
       setRenterReport(res.data?.data?.report);
       toast.success('Gemini AI condition verification complete!');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'AI check failed');
+      toast.error(err.response?.data?.message || err.message || 'AI check failed');
     } finally {
       setAiChecking(false);
     }

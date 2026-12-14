@@ -7,6 +7,20 @@ const getModel = () => {
   return genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
 };
 
+function checkGeminiLimitError(err) {
+  const msg = String(err?.message || '');
+  if (
+    err?.status === 429 ||
+    /429|quota|resource_exhausted|rate.?limit|exceeded|api_key_invalid|expired/i.test(msg)
+  ) {
+    const quotaErr = new Error(
+      'Gemini AI usage limit reached. Please try again later or update your Gemini API key.'
+    );
+    quotaErr.statusCode = 429;
+    throw quotaErr;
+  }
+}
+
 function extractJson(text) {
   const match = text.match(/\{[\s\S]*\}/);
   if (!match) return null;
@@ -71,6 +85,7 @@ Respond ONLY with valid JSON:
         };
       }
     } catch (err) {
+      checkGeminiLimitError(err);
       console.warn('Gemini condition check fallback:', err.message);
     }
   }
@@ -174,6 +189,7 @@ Respond ONLY with valid JSON:
         };
       }
     } catch (err) {
+      checkGeminiLimitError(err);
       console.warn('Gemini suggest fallback:', err.message);
     }
   }
@@ -234,6 +250,7 @@ Respond ONLY with valid JSON:
         };
       }
     } catch (err) {
+      checkGeminiLimitError(err);
       console.warn('Gemini summarize fallback:', err.message);
     }
   }

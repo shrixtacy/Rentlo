@@ -43,6 +43,7 @@ export default function VideoCallModal({
   useEffect(() => {
     if (!isOpen || !roomId) return;
     let active = true;
+    let pollTimer = null;
 
     // Notify host/peer about incoming video meet request
     if (targetUserId && targetUserId !== user?._id) {
@@ -68,7 +69,11 @@ export default function VideoCallModal({
         if (localVideoRef.current) localVideoRef.current.srcObject = stream;
 
         const pc = new RTCPeerConnection({
-          iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' },
+          ],
         });
         pcRef.current = pc;
 
@@ -81,22 +86,89 @@ export default function VideoCallModal({
           }
         };
 
+        let restRole = 'caller';
+        let appliedOffer = false;
+        let appliedAnswer = false;
+        const appliedCandidates = new Set();
+
         pc.onicecandidate = (event) => {
-          if (event.candidate && socket) {
+          if (!event.candidate) return;
+          if (socket) {
             socket.emit('webrtc_ice_candidate', { roomId, candidate: event.candidate });
           }
+          api
+            .post(`/chat/call-signal/${roomId}`, {
+              candidate: event.candidate.toJSON ? event.candidate.toJSON() : event.candidate,
+              role: restRole,
+            })
+            .catch(() => {});
         };
+
+        // REST WebRTC Signaling (works on Vercel serverless + local)
+        const syncRestSignal = async () => {
+          if (!active) return;
+          try {
+            const res = await api.get(`/chat/call-signal/${roomId}`);
+            const room = res.data?.data?.room;
+            if (!room || !active) return;
+
+            if (restRole === 'callee' && room.offer && !appliedOffer) {
+              appliedOffer = true;
+              await pc.setRemoteDescription(new RTCSessionDescription(room.offer));
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              await api.post(`/chat/call-signal/${roomId}`, { answer });
+            }
+
+            if (restRole === 'caller' && room.answer && !appliedAnswer) {
+              appliedAnswer = true;
+              await pc.setRemoteDescription(new RTCSessionDescription(room.answer));
+            }
+
+            const remoteCandidates =
+              restRole === 'caller' ? room.calleeCandidates || [] : room.callerCandidates || [];
+            for (const cand of remoteCandidates) {
+              const key = JSON.stringify(cand);
+              if (!appliedCandidates.has(key)) {
+                appliedCandidates.add(key);
+                await pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+              }
+            }
+          } catch {
+            // Ignore transient poll errors
+          }
+        };
+
+        api
+          .post(`/chat/call-signal/${roomId}`, { action: 'join' })
+          .then(async (res) => {
+            if (!active) return;
+            restRole = res.data?.data?.role || 'caller';
+            if (restRole === 'caller') {
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              await api.post(`/chat/call-signal/${roomId}`, { offer });
+            } else {
+              await syncRestSignal();
+            }
+            pollTimer = setInterval(syncRestSignal, 1500);
+          })
+          .catch(() => {});
 
         if (socket) {
           socket.emit('join_call', { roomId, user: { name: user?.name } });
 
           socket.on('peer_joined', async () => {
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            socket.emit('webrtc_offer', { roomId, offer });
+            if (pc.signalingState === 'stable' && !appliedOffer) {
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              socket.emit('webrtc_offer', { roomId, offer });
+            }
           });
 
           socket.on('webrtc_offer', async ({ offer }) => {
+            if (appliedOffer) return;
+            appliedOffer = true;
             await pc.setRemoteDescription(new RTCSessionDescription(offer));
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
@@ -104,6 +176,8 @@ export default function VideoCallModal({
           });
 
           socket.on('webrtc_answer', async ({ answer }) => {
+            if (appliedAnswer) return;
+            appliedAnswer = true;
             await pc.setRemoteDescription(new RTCSessionDescription(answer));
           });
 
@@ -156,9 +230,11 @@ export default function VideoCallModal({
 
     return () => {
       active = false;
+      if (pollTimer) clearInterval(pollTimer);
       recognitionRef.current?.stop();
       localStreamRef.current?.getTracks().forEach((t) => t.stop());
       pcRef.current?.close();
+      api.post(`/chat/call-signal/${roomId}`, { action: 'end' }).catch(() => {});
       if (socket) {
         socket.emit('end_call', { roomId });
         socket.off('peer_joined');
@@ -214,9 +290,30 @@ export default function VideoCallModal({
       const sum = res.data?.data?.summary;
       setSummaryData(sum);
       toast.success('Gemini AI generated your call summary!');
-      if (onSummaryReady && sum) onSummaryReady(sum);
+      if (onSummaryReady && sum) {
+        onSummaryReady(sum);
+      } else if (sum && targetUserId) {
+        // Save AI meeting summary directly into the chat conversation
+        try {
+          const listingId = roomId.startsWith('listing_') ? roomId.replace('listing_', '') : undefined;
+          const convRes = await api.post('/chat/conversations', {
+            otherUserId: targetUserId,
+            listingId,
+          });
+          const convId = convRes.data?.data?.conversation?._id;
+          if (convId) {
+            await api.post(`/chat/${convId}/messages`, {
+              content: `✨ AI Video Meet Summary (${listingTitle}):\n${sum.summary}\n• Terms: ${(sum.agreedTerms || []).join('; ')}\n• Pickup: ${sum.pickupDetails || 'TBD'}`,
+              messageType: 'AI_SUMMARY',
+            });
+            toast.success('Meeting summary saved to Chats!');
+          }
+        } catch {
+          // Ignore if chat save fails
+        }
+      }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to summarize call');
+      toast.error(err.response?.data?.message || err.message || 'Failed to summarize call');
     } finally {
       setSummarizing(false);
     }
@@ -254,12 +351,12 @@ export default function VideoCallModal({
                 className={`w-full h-full object-cover ${peerConnected ? 'block' : 'hidden'}`}
               />
               {!peerConnected && (
-                <div className="text-center px-4">
-                  <div className="text-[13px] font-bold text-white/80">
-                    Waiting for other participant to join room...
+                <div className="text-center px-4 max-w-[240px]">
+                  <div className="text-[13px] font-bold text-white/85">
+                    Waiting for other participant...
                   </div>
-                  <div className="text-[11px] text-white/50 mt-1">
-                    Room ID: {roomId} · Live audio transcription active
+                  <div className="text-[11px] text-white/55 mt-1 truncate">
+                    Live audio transcription active
                   </div>
                 </div>
               )}
