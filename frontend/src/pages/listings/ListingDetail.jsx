@@ -13,6 +13,10 @@ import {
   ShieldCheck,
   Star,
   Upload,
+  Save,
+  Trash2,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import api from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
@@ -42,12 +46,39 @@ export default function ListingDetail() {
   const [bookingLoading, setBookingLoading] = useState(false);
   const [videoCallOpen, setVideoCallOpen] = useState(false);
 
+  // Owner Edit Mode state
+  const [editTitle, setEditTitle] = useState('');
+  const [editBrand, setEditBrand] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editCondition, setEditCondition] = useState('Good');
+  const [editPricingModel, setEditPricingModel] = useState('day');
+  const [editPricePerDay, setEditPricePerDay] = useState('');
+  const [editPricePerMonth, setEditPricePerMonth] = useState('');
+  const [editMaxHostDays, setEditMaxHostDays] = useState('30');
+  const [editDeposit, setEditDeposit] = useState('');
+  const [editPublished, setEditPublished] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
   useEffect(() => {
     const fetchListing = async () => {
       setLoading(true);
       try {
         const res = await api.get(`/listings/${id}`);
-        setListing(res.data?.data?.listing || null);
+        const item = res.data?.data?.listing || null;
+        setListing(item);
+        if (item) {
+          setEditTitle(item.title || '');
+          setEditBrand(item.brand || '');
+          setEditDesc(item.description || '');
+          setEditCondition(item.conditionStatus || 'Good');
+          setEditPricingModel(item.pricingModel || 'day');
+          setEditPricePerDay(String(item.pricePerDay || ''));
+          setEditPricePerMonth(String(item.pricePerMonth || ''));
+          setEditMaxHostDays(String(item.maxHostDays || 30));
+          setEditDeposit(String(item.securityDeposit ?? 0));
+          setEditPublished(Boolean(item.isPublished));
+        }
       } catch {
         setListing(null);
       } finally {
@@ -238,7 +269,240 @@ export default function ListingDetail() {
     }
   };
 
+  const handleSaveOwnerEdit = async (e) => {
+    e.preventDefault();
+    if (!editTitle.trim() || !editDesc.trim()) {
+      toast.error('Title and description are required');
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const res = await api.patch(`/listings/${listing._id}`, {
+        title: editTitle.trim(),
+        brand: editBrand.trim(),
+        description: editDesc.trim(),
+        conditionStatus: editCondition,
+        pricingModel: editPricingModel,
+        pricePerDay:
+          editPricingModel === 'day'
+            ? Number(editPricePerDay) || 1
+            : Math.max(1, Math.round((Number(editPricePerMonth) || 30) / 30)),
+        pricePerMonth:
+          editPricingModel === 'month'
+            ? Number(editPricePerMonth) || 30
+            : (Number(editPricePerDay) || 1) * 22,
+        maxHostDays: Number(editMaxHostDays) || 30,
+        securityDeposit: Number(editDeposit) || 0,
+        isPublished: editPublished,
+      });
+      setListing(res.data?.data?.listing || listing);
+      toast.success('Hosted item updated!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update listing');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteOwnerListing = async () => {
+    setDeleting(true);
+    try {
+      await api.delete(`/listings/${listing._id}`);
+      toast.success('Listing removed');
+      navigate('/rentals');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to delete listing');
+      setDeleting(false);
+    }
+  };
+
   const condition = renterReport || listing.aiConditionReport;
+
+  if (isOwner) {
+    return (
+      <div className="max-w-2xl mx-auto flex flex-col gap-5 pb-10">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 rounded-full bg-white border border-[#111311]/10 px-4 py-2 text-[13px] font-bold text-[#111311] cursor-pointer"
+          >
+            <ArrowLeft size={15} /> Back
+          </button>
+          <span className="rounded-full bg-[#111311] px-3.5 py-1.5 font-mono text-[11px] font-bold text-[#DBFA52]">
+            {listing.itemCode || 'HOST ITEM'}
+          </span>
+        </div>
+
+        <form
+          onSubmit={handleSaveOwnerEdit}
+          className="rounded-[28px] bg-white border border-[#111311]/8 p-5 sm:p-6 shadow-card flex flex-col gap-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h1 className="text-[20px] sm:text-[22px] font-extrabold text-[#111311]">
+                Edit Hosted Item
+              </h1>
+              <p className="text-[12px] text-[#6B6E68]">
+                Update pricing, details, or toggle rental visibility.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditPublished((p) => !p)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[11px] font-extrabold cursor-pointer ${
+                editPublished
+                  ? 'bg-[#DBFA52] text-[#111311]'
+                  : 'bg-[#111311] text-white'
+              }`}
+            >
+              {editPublished ? <Eye size={13} /> : <EyeOff size={13} />}
+              {editPublished ? 'Live for Rent' : 'Off-Rent'}
+            </button>
+          </div>
+
+          {listing.images?.[0] && (
+            <img
+              src={listing.images[0]}
+              alt={listing.title}
+              className="h-44 w-full rounded-[20px] object-cover bg-[#EAEBE2]"
+            />
+          )}
+
+          <div>
+            <label className="text-[11px] font-extrabold uppercase text-[#6B6E68]">Item Name</label>
+            <input
+              type="text"
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              className="mt-1 w-full rounded-2xl bg-[#F4F4EE] px-4 py-3 text-[13px] font-semibold text-[#111311] focus:outline-none"
+              required
+            />
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-[11px] font-extrabold uppercase text-[#6B6E68]">Brand</label>
+              <input
+                type="text"
+                value={editBrand}
+                onChange={(e) => setEditBrand(e.target.value)}
+                className="mt-1 w-full rounded-2xl bg-[#F4F4EE] px-4 py-3 text-[13px] font-semibold text-[#111311] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-extrabold uppercase text-[#6B6E68]">Condition</label>
+              <select
+                value={editCondition}
+                onChange={(e) => setEditCondition(e.target.value)}
+                className="mt-1 w-full rounded-2xl bg-[#F4F4EE] px-4 py-3 text-[13px] font-semibold text-[#111311] focus:outline-none"
+              >
+                <option value="Mint">Mint</option>
+                <option value="Good">Good</option>
+                <option value="Fair">Fair</option>
+                <option value="Worn">Worn</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-[11px] font-extrabold uppercase text-[#6B6E68]">Description</label>
+            <textarea
+              rows={3}
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+              className="mt-1 w-full rounded-2xl bg-[#F4F4EE] px-4 py-3 text-[13px] text-[#111311] focus:outline-none"
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setEditPricingModel('day')}
+              className={`rounded-2xl p-3 text-left border cursor-pointer ${
+                editPricingModel === 'day'
+                  ? 'bg-[#111311] text-white border-[#111311]'
+                  : 'bg-[#F4F4EE] text-[#111311] border-transparent'
+              }`}
+            >
+              <div className="text-[13px] font-extrabold">Per Day</div>
+              <div className="text-[10px] opacity-70">2% platform fee</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditPricingModel('month')}
+              className={`rounded-2xl p-3 text-left border cursor-pointer ${
+                editPricingModel === 'month'
+                  ? 'bg-[#111311] text-white border-[#111311]'
+                  : 'bg-[#F4F4EE] text-[#111311] border-transparent'
+              }`}
+            >
+              <div className="text-[13px] font-extrabold">Per Month</div>
+              <div className="text-[10px] opacity-70">20% platform fee</div>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            <div>
+              <label className="text-[10px] font-extrabold uppercase text-[#6B6E68]">
+                {editPricingModel === 'day' ? '₹ / Day' : '₹ / Month'}
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={editPricingModel === 'day' ? editPricePerDay : editPricePerMonth}
+                onChange={(e) =>
+                  editPricingModel === 'day'
+                    ? setEditPricePerDay(e.target.value)
+                    : setEditPricePerMonth(e.target.value)
+                }
+                className="mt-1 w-full rounded-2xl bg-[#F4F4EE] px-3 py-2.5 text-[13px] font-bold text-[#111311] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-extrabold uppercase text-[#6B6E68]">Host Days</label>
+              <input
+                type="number"
+                min="1"
+                value={editMaxHostDays}
+                onChange={(e) => setEditMaxHostDays(e.target.value)}
+                className="mt-1 w-full rounded-2xl bg-[#F4F4EE] px-3 py-2.5 text-[13px] font-bold text-[#111311] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-extrabold uppercase text-[#6B6E68]">Deposit (₹)</label>
+              <input
+                type="number"
+                min="0"
+                value={editDeposit}
+                onChange={(e) => setEditDeposit(e.target.value)}
+                className="mt-1 w-full rounded-2xl bg-[#F4F4EE] px-3 py-2.5 text-[13px] font-bold text-[#111311] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-2">
+            <button
+              type="submit"
+              disabled={savingEdit}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#DBFA52] py-3 px-5 text-[13px] font-extrabold text-[#111311] cursor-pointer disabled:opacity-60"
+            >
+              <Save size={15} /> {savingEdit ? 'Saving...' : 'Save Changes'}
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={handleDeleteOwnerListing}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-4 py-3 text-[12px] font-bold text-red-600 cursor-pointer disabled:opacity-60"
+            >
+              <Trash2 size={14} /> {deleting ? 'Removing...' : 'Delete'}
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5 pb-10">
