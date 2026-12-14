@@ -1,313 +1,267 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { format, formatDistanceToNow } from 'date-fns';
-import { ArrowLeft } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { Send, ArrowRight, ArrowLeft, Video, Sparkles } from 'lucide-react';
+import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
-import { useApi } from '../hooks/useApi';
-import Avatar from '../components/ui/Avatar';
-import ChatBubble from '../components/chat/ChatBubble';
-import ChatInput from '../components/chat/ChatInput';
-import Spinner from '../components/ui/Spinner';
-
-function timeAgo(dateStr) {
-  if (!dateStr) return '';
-  try {
-    return formatDistanceToNow(new Date(dateStr), { addSuffix: true });
-  } catch {
-    return '';
-  }
-}
+import VideoCallModal from '../components/chat/VideoCallModal';
+import AskRentloAIModal from '../components/ai/AskRentloAIModal';
 
 export default function Messages() {
-  const { user } = useAuth();
-  const { socket } = useSocket();
-  const { get, post } = useApi();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { socket } = useSocket();
 
+  const paramConvId = searchParams.get('conv');
   const [conversations, setConversations] = useState([]);
-  const [convoLoading, setConvoLoading] = useState(true);
-  const [activeConvo, setActiveConvo] = useState(null);
+  const [activeId, setActiveId] = useState(paramConvId || null);
   const [messages, setMessages] = useState([]);
-  const [messagesLoading, setMessagesLoading] = useState(false);
-  const [typingConvos, setTypingConvos] = useState({});
-  const [sendingLoading, setSendingLoading] = useState(false);
-
-  const bottomRef = useRef(null);
-  const typingTimeout = useRef(null);
-
-  // Load conversations
-  const loadConversations = useCallback(async () => {
-    setConvoLoading(true);
-    try {
-      const res = await get('/chat/conversations');
-      const convos = res.data?.conversations || [];
-      setConversations(convos);
-
-      // Auto-open if URL has ?conversation=
-      const convoId = searchParams.get('conversation');
-      if (convoId) {
-        const found = convos.find((c) => c._id === convoId);
-        if (found) {
-          setActiveConvo(found);
-        } else {
-          // Conversation not in list yet — still open with partial info
-          setActiveConvo({ _id: convoId });
-        }
-      }
-    } catch {
-      // silent
-    } finally {
-      setConvoLoading(false);
-    }
-  }, [get, searchParams]);
+  const [mobileView, setMobileView] = useState(paramConvId ? 'thread' : 'list');
+  const [draft, setDraft] = useState('');
+  const [videoOpen, setVideoOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
 
   useEffect(() => {
-    loadConversations();
+    api
+      .get('/chat/conversations')
+      .then((res) => {
+        const list = res.data?.data?.conversations || [];
+        setConversations(list);
+        if (!activeId && list.length > 0) setActiveId(list[0]._id);
+      })
+      .catch(() => {});
   }, []);
 
-  // Load messages for active conversation
   useEffect(() => {
-    if (!activeConvo?._id) return;
-    const loadMessages = async () => {
-      setMessagesLoading(true);
-      try {
-        const res = await get(`/chat/conversations/${activeConvo._id}/messages`);
-        setMessages(res.data?.messages || []);
-      } catch {
-        // silent
-      } finally {
-        setMessagesLoading(false);
-      }
-    };
-    loadMessages();
-  }, [activeConvo?._id]);
+    if (!activeId) return;
+    socket?.emit('join_conversation', activeId);
+    api
+      .get(`/chat/conversations/${activeId}/messages`)
+      .then((res) => {
+        setMessages(res.data?.data?.messages || []);
+      })
+      .catch(() => {});
+  }, [activeId, socket]);
 
-  // Socket: join/leave conversation room
-  useEffect(() => {
-    if (!socket || !activeConvo?._id) return;
-    socket.emit('join_conversation', activeConvo._id);
-    return () => {
-      // No specific leave event needed; socket room is cleaned server-side
-    };
-  }, [socket, activeConvo?._id]);
-
-  // Socket: listen for incoming messages
   useEffect(() => {
     if (!socket) return;
-
-    const onMessage = ({ conversationId, message }) => {
-      if (activeConvo?._id === conversationId) {
-        setMessages((prev) => {
-          // Avoid duplicates
-          if (prev.some((m) => m._id === message._id)) return prev;
-          return [...prev, message];
-        });
-      }
-      // Refresh conversation list to update lastMessage
-      setConversations((prev) =>
-        prev.map((c) =>
-          c._id === conversationId
-            ? { ...c, lastMessage: message.content, lastMessageAt: message.createdAt }
-            : c
-        )
-      );
+    const onMsg = (msg) => {
+      setMessages((prev) => {
+        if (prev.some((m) => m._id === msg._id)) return prev;
+        return [...prev, msg];
+      });
     };
+    socket.on('message_received', onMsg);
+    return () => socket.off('message_received', onMsg);
+  }, [socket]);
 
-    const onTyping = ({ conversationId }) => {
-      setTypingConvos((prev) => ({ ...prev, [conversationId]: true }));
-    };
+  const activeConv = conversations.find((c) => c._id === activeId) || null;
+  const otherUser =
+    activeConv?.participants?.find((p) => p._id !== user?._id) || activeConv?.participants?.[0];
 
-    const onStopTyping = ({ conversationId }) => {
-      setTypingConvos((prev) => ({ ...prev, [conversationId]: false }));
-    };
-
-    socket.on('message_received', onMessage);
-    socket.on('typing', onTyping);
-    socket.on('stop_typing', onStopTyping);
-
-    return () => {
-      socket.off('message_received', onMessage);
-      socket.off('typing', onTyping);
-      socket.off('stop_typing', onStopTyping);
-    };
-  }, [socket, activeConvo?._id]);
-
-  // Auto-scroll to bottom on new message
-  useEffect(() => {
-    if (bottomRef.current) {
-      bottomRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages]);
-
-  const handleSend = async (content) => {
-    if (!activeConvo?._id || !content.trim()) return;
-    setSendingLoading(true);
-
-    // Optimistic: emit via socket
-    if (socket) {
-      socket.emit('send_message', { conversationId: activeConvo._id, content });
-    }
-
+  const handleSend = async (e) => {
+    e?.preventDefault();
+    if (!activeConv || !draft.trim()) return;
+    const text = draft.trim();
+    setDraft('');
     try {
-      const res = await post(`/chat/conversations/${activeConvo._id}/messages`, { content });
-      const newMsg = res.data?.message;
+      const res = await api.post(`/chat/conversations/${activeConv._id}/messages`, {
+        content: text,
+        receiverId: otherUser?._id,
+        listingId: activeConv.listing?._id,
+      });
+      const newMsg = res.data?.data?.message;
       if (newMsg) {
-        setMessages((prev) => {
-          if (prev.some((m) => m._id === newMsg._id)) return prev;
-          return [...prev, newMsg];
-        });
-        setConversations((prev) =>
-          prev.map((c) =>
-            c._id === activeConvo._id
-              ? { ...c, lastMessage: content, lastMessageAt: new Date().toISOString() }
-              : c
-          )
-        );
+        setMessages((prev) => [...prev, newMsg]);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send message');
+    }
+  };
+
+  const handleSummaryReady = async (summaryObj) => {
+    if (!activeConv || !summaryObj) return;
+    const formatted = `🤖 Gemini Meeting Summary:\n${summaryObj.summary}\n• Pickup: ${summaryObj.pickupDetails}`;
+    try {
+      const res = await api.post(`/chat/conversations/${activeConv._id}/messages`, {
+        content: formatted,
+        receiverId: otherUser?._id,
+        listingId: activeConv.listing?._id,
+      });
+      if (res.data?.data?.message) {
+        setMessages((prev) => [...prev, res.data.data.message]);
       }
     } catch {
-      // silent — socket may have already delivered
-    } finally {
-      setSendingLoading(false);
+      // ignore
     }
   };
 
-  const handleInputChange = () => {
-    if (!socket || !activeConvo?._id) return;
-    socket.emit('typing', activeConvo._id);
-    clearTimeout(typingTimeout.current);
-    typingTimeout.current = setTimeout(() => {
-      socket.emit('stop_typing', activeConvo._id);
-    }, 2000);
-  };
-
-  const isTyping = activeConvo && typingConvos[activeConvo._id];
-
-  // On mobile: show list OR chat; on desktop: side-by-side
-  const isMobileChat = !!activeConvo;
-
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.3 }}
-      className="h-[calc(100vh-8rem)] lg:h-[calc(100vh-3rem)] flex lg:gap-0 overflow-hidden"
-    >
-      {/* Conversations list */}
-      <div
-        className={`${isMobileChat ? 'hidden lg:flex' : 'flex'} flex-col w-full lg:w-80 lg:flex-shrink-0 bg-white border-r border-gray-100`}
-      >
-        <div className="p-4 border-b border-gray-100">
-          <h1 className="text-xl font-extrabold text-dark">Messages</h1>
+    <div className="flex flex-col gap-3 pb-4">
+      <div className={`flex items-center justify-between gap-2 ${mobileView === 'thread' ? 'hidden lg:flex' : 'flex'}`}>
+        <div>
+          <h1 className="text-[26px] sm:text-[28px] font-extrabold tracking-tight text-[#111311]">
+            Messages &amp; Video Meet
+          </h1>
+          <p className="text-[13px] text-[#6B6E68]">
+            Chat with owners, hop on a video call with AI transcription, or ask Rentlo AI.
+          </p>
         </div>
-
-        <div className="flex-1 overflow-y-auto">
-          {convoLoading ? (
-            <div className="flex justify-center py-8"><Spinner /></div>
-          ) : conversations.length === 0 ? (
-            <div className="text-center py-16 px-4 text-muted">
-              <p className="text-4xl mb-3">💬</p>
-              <p className="font-semibold text-dark">No conversations yet</p>
-              <p className="text-sm mt-1">Start a chat from a listing page.</p>
-            </div>
-          ) : (
-            conversations.map((convo) => (
-              <button
-                key={convo._id}
-                onClick={() => setActiveConvo(convo)}
-                className={`w-full flex items-center gap-3 px-4 py-3.5 hover:bg-background transition-colors text-left border-b border-gray-50 ${
-                  activeConvo?._id === convo._id ? 'bg-primary/10' : ''
-                }`}
-              >
-                <Avatar src={convo.otherUser?.avatar} name={convo.otherUser?.name} size="md" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between">
-                    <p className="font-semibold text-dark text-sm truncate">{convo.otherUser?.name}</p>
-                    <p className="text-muted text-xs flex-shrink-0 ml-2">{timeAgo(convo.lastMessageAt)}</p>
-                  </div>
-                  <p className="text-muted text-xs truncate mt-0.5">{convo.listing?.title}</p>
-                  <p className="text-muted text-xs truncate mt-0.5">{convo.lastMessage}</p>
-                </div>
-              </button>
-            ))
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => setAiOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-3.5 py-2 text-[12px] font-bold text-[#DBFA52] cursor-pointer shrink-0"
+        >
+          <Sparkles size={13} /> Ask AI
+        </button>
       </div>
 
-      {/* Chat window */}
-      <div
-        className={`${!isMobileChat ? 'hidden lg:flex' : 'flex'} flex-1 flex-col bg-background`}
-      >
-        {!activeConvo ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-muted">
-            <p className="text-5xl mb-4">💬</p>
-            <p className="font-semibold text-dark">Select a conversation</p>
-          </div>
-        ) : (
-          <>
-            {/* Chat header */}
-            <div className="bg-white border-b border-gray-100 px-4 py-3 flex items-center gap-3">
-              <button
-                onClick={() => setActiveConvo(null)}
-                className="lg:hidden p-1 rounded-full hover:bg-gray-100 transition-colors text-muted"
-                aria-label="Back"
-              >
-                <ArrowLeft size={20} />
-              </button>
-              <Avatar
-                src={activeConvo.otherUser?.avatar}
-                name={activeConvo.otherUser?.name}
-                size="sm"
-              />
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-dark text-sm">{activeConvo.otherUser?.name || 'User'}</p>
-                {activeConvo.listing?.title && (
-                  <p className="text-muted text-xs truncate">re: {activeConvo.listing.title}</p>
+      <div className="grid gap-4 lg:grid-cols-[300px_1fr] lg:h-[600px]">
+        {/* Conversation List */}
+        <div
+          className={`rounded-[24px] bg-white border border-[#111311]/8 p-3 shadow-card flex flex-col gap-1.5 overflow-y-auto ${
+            mobileView === 'list' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
+          {conversations.length === 0 ? (
+            <div className="p-6 text-center text-[13px] text-[#6B6E68]">
+              No chats yet. Open any listing and tap <strong>Chat</strong> or <strong>Video Meet</strong>!
+            </div>
+          ) : (
+            conversations.map((conv) => {
+              const peer = conv.participants?.find((p) => p._id !== user?._id) || conv.participants?.[0];
+              const isSelected = conv._id === activeConv?._id;
+              return (
+                <button
+                  key={conv._id}
+                  type="button"
+                  onClick={() => {
+                    setActiveId(conv._id);
+                    setMobileView('thread');
+                  }}
+                  className={`w-full text-left rounded-[18px] p-3 transition-colors cursor-pointer flex items-center gap-3 ${
+                    isSelected ? 'bg-[#111311] text-white' : 'hover:bg-[#F4F4EE] text-[#111311]'
+                  }`}
+                >
+                  <span
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[12px] font-extrabold ${
+                      isSelected ? 'bg-[#DBFA52] text-[#111311]' : 'bg-[#F4F4EE] text-[#111311]'
+                    }`}
+                  >
+                    {peer?.name?.slice(0, 2).toUpperCase() || 'U'}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-bold truncate">{peer?.name || 'Rentlo User'}</div>
+                    <div className={`text-[11px] truncate ${isSelected ? 'text-white/75' : 'text-[#6B6E68]'}`}>
+                      {conv.listing?.title || 'Rental conversation'}
+                    </div>
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        {/* Active Thread */}
+        {activeConv ? (
+          <div
+            className={`rounded-[24px] bg-white border border-[#111311]/8 shadow-card flex flex-col overflow-hidden h-[calc(100dvh-195px)] min-h-[420px] lg:h-full ${
+              mobileView === 'thread' ? 'flex' : 'hidden lg:flex'
+            }`}
+          >
+            <div className="border-b border-[#111311]/8 p-3.5 flex items-center justify-between gap-2 bg-[#F4F4EE]/50">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileView('list')}
+                  className="lg:hidden inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white border border-[#111311]/10 cursor-pointer"
+                >
+                  <ArrowLeft size={16} />
+                </button>
+                <div className="min-w-0">
+                  <div className="text-[14px] font-bold text-[#111311] truncate">
+                    {otherUser?.name || 'Chat'}
+                  </div>
+                  <div className="text-[11px] text-[#6B6E68] truncate">
+                    {activeConv.listing?.title || 'Rentlo Item'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setVideoOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#111311] px-3 py-1.5 text-[11px] font-bold text-[#DBFA52] cursor-pointer"
+                >
+                  <Video size={13} /> Video Meet
+                </button>
+                {activeConv.listing?._id && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/listings/${activeConv.listing._id}`)}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#DBFA52] px-3 py-1.5 text-[11px] font-bold text-[#111311] cursor-pointer"
+                  >
+                    Book <ArrowRight size={12} />
+                  </button>
                 )}
               </div>
             </div>
 
-            {/* Messages area */}
-            <div className="flex-1 overflow-y-auto px-4 py-4">
-              {messagesLoading ? (
-                <div className="flex justify-center py-8"><Spinner /></div>
-              ) : messages.length === 0 ? (
-                <div className="text-center py-8 text-muted text-sm">
-                  No messages yet. Say hello! 👋
-                </div>
-              ) : (
-                messages.map((msg) => (
-                  <ChatBubble
-                    key={msg._id}
-                    message={msg}
-                    isSent={msg.sender?._id === user?._id || msg.sender === user?._id}
-                  />
-                ))
-              )}
-
-              {/* Typing indicator */}
-              {isTyping && (
-                <div className="flex justify-start mb-2">
-                  <div className="bg-white rounded-2xl rounded-bl-sm px-4 py-2.5 shadow-sm flex gap-1 items-center">
-                    <span className="w-2 h-2 rounded-full bg-muted animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="w-2 h-2 rounded-full bg-muted animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="w-2 h-2 rounded-full bg-muted animate-bounce" style={{ animationDelay: '300ms' }} />
+            <div className="flex-1 p-4 flex flex-col gap-3 overflow-y-auto">
+              {messages.map((msg) => {
+                const senderId = msg.sender?._id || msg.sender;
+                const isMe = senderId === user?._id;
+                return (
+                  <div key={msg._id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+                    <div
+                      className={`max-w-[82%] rounded-[18px] px-3.5 py-2.5 text-[13px] whitespace-pre-line ${
+                        isMe
+                          ? 'bg-[#111311] text-white rounded-br-sm'
+                          : 'bg-[#F4F4EE] text-[#111311] rounded-bl-sm'
+                      }`}
+                    >
+                      {msg.content || msg.text}
+                    </div>
                   </div>
-                </div>
-              )}
-
-              <div ref={bottomRef} />
+                );
+              })}
             </div>
 
-            {/* Chat input */}
-            <div onChange={handleInputChange}>
-              <ChatInput onSend={handleSend} disabled={sendingLoading} />
-            </div>
-          </>
+            <form onSubmit={handleSend} className="border-t border-[#111311]/8 p-3 flex items-center gap-2 bg-white">
+              <input
+                type="text"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Type a message..."
+                className="flex-1 min-w-0 rounded-full bg-[#F4F4EE] px-4 py-2.5 text-[13px] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DBFA52] text-[#111311] cursor-pointer"
+              >
+                <Send size={16} />
+              </button>
+            </form>
+          </div>
+        ) : (
+          <div className="hidden lg:flex rounded-[24px] bg-white border border-[#111311]/8 items-center justify-center text-[#6B6E68] text-[14px]">
+            Select a conversation to start chatting or video calling.
+          </div>
         )}
       </div>
-    </motion.div>
+
+      <VideoCallModal
+        isOpen={videoOpen}
+        onClose={() => setVideoOpen(false)}
+        roomId={activeConv?._id || 'rentlo-room'}
+        listingTitle={activeConv?.listing?.title || 'Rentlo Video Call'}
+        onSummaryReady={handleSummaryReady}
+      />
+
+      <AskRentloAIModal isOpen={aiOpen} onClose={() => setAiOpen(false)} />
+    </div>
   );
 }

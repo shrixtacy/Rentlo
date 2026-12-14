@@ -1,363 +1,497 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
-import { Star } from 'lucide-react';
-import { useApi } from '../hooks/useApi';
+import { QrCode, ScanLine, CheckCircle2, Camera, ArrowRight, RotateCcw, Star, Package, Eye, EyeOff } from 'lucide-react';
 import api from '../lib/api';
-import BookingCard from '../components/bookings/BookingCard';
-import Modal from '../components/ui/Modal';
-import Button from '../components/ui/Button';
-import Spinner from '../components/ui/Spinner';
-
-const DISPUTE_REASONS = [
-  'Item was damaged',
-  'Item not returned on time',
-  'Item not as described',
-  'Payment issue',
-  'Other',
-];
+import ActiveRentalTimerCard from '../components/bookings/ActiveRentalTimerCard';
 
 export default function Rentals() {
   const navigate = useNavigate();
-  const { get, patch, post, loading } = useApi();
-
-  const [tab, setTab] = useState('renting');
   const [asRenter, setAsRenter] = useState([]);
   const [asOwner, setAsOwner] = useState([]);
-  const [fetchLoading, setFetchLoading] = useState(true);
+  const [hostedListings, setHostedListings] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  // Pay modal
-  const [payModal, setPayModal] = useState(null); // { bookingId, amount }
-  const [payLoading, setPayLoading] = useState(false);
+  const [tab, setTab] = useState('passes'); // 'passes' | 'scanner' | 'hosted'
+  const [scanInput, setScanInput] = useState('');
+  const [cameraActive, setCameraActive] = useState(false);
+  const videoRef = useRef(null);
 
-  // Dispute modal
-  const [disputeModal, setDisputeModal] = useState(null); // { bookingId }
-  const [disputeReason, setDisputeReason] = useState('');
-  const [disputeDesc, setDisputeDesc] = useState('');
-  const [disputeAmount, setDisputeAmount] = useState('');
-  const [disputeLoading, setDisputeLoading] = useState(false);
-
-  // Review modal
-  const [reviewModal, setReviewModal] = useState(null); // { bookingId, listingId }
-  const [reviewRating, setReviewRating] = useState(0);
-  const [reviewHover, setReviewHover] = useState(0);
-  const [reviewComment, setReviewComment] = useState('');
-  const [reviewLoading, setReviewLoading] = useState(false);
+  // Review Modal
+  const [reviewBooking, setReviewBooking] = useState(null);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
 
   const fetchBookings = useCallback(async () => {
-    setFetchLoading(true);
+    setLoading(true);
     try {
-      const res = await get('/bookings/my');
-      setAsRenter(res.data?.asRenter || []);
-      setAsOwner(res.data?.asOwner || []);
+      const [bkRes, lstRes] = await Promise.all([
+        api.get('/bookings/my'),
+        api.get('/users/listings').catch(() => ({ data: { data: { listings: [] } } })),
+      ]);
+      setAsRenter(bkRes.data?.data?.asRenter || []);
+      setAsOwner(bkRes.data?.data?.asOwner || []);
+      setHostedListings(lstRes.data?.data?.listings || []);
     } catch {
       // silent
     } finally {
-      setFetchLoading(false);
+      setLoading(false);
     }
-  }, [get]);
+  }, []);
+
+  const handleToggleVisibility = async (listing) => {
+    try {
+      const nextState = !listing.isPublished;
+      await api.patch(`/listings/${listing._id}/visibility`, { isPublished: nextState });
+      toast.success(nextState ? `${listing.itemCode || listing.title} is now LIVE for rent!` : `${listing.itemCode || listing.title} is now Off-Rent.`);
+      fetchBookings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not update visibility');
+    }
+  };
 
   useEffect(() => {
     fetchBookings();
   }, [fetchBookings]);
 
-  const handleAction = async (bookingId, action) => {
-    // Find booking for context
-    const allBookings = [...asRenter, ...asOwner];
-    const booking = allBookings.find((b) => b._id === bookingId);
+  const handleConfirmScan = async (tokenValue) => {
+    const token = (tokenValue || scanInput).trim();
+    if (!token) {
+      toast.error('Enter or scan a QR handover token.');
+      return;
+    }
+    try {
+      const res = await api.post('/bookings/scan-handover', { qrCodeToken: token });
+      const bk = res.data?.data?.booking;
+      toast.success(`Handover confirmed for ${bk?.listing?.title}! Timer started & points awarded.`);
+      setScanInput('');
+      setCameraActive(false);
+      setTab('passes');
+      fetchBookings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Invalid QR token');
+    }
+  };
 
-    if (action === 'pay') {
-      setPayModal({ bookingId, amount: booking?.totalAmount });
-      return;
-    }
-    if (action === 'dispute') {
-      setDisputeModal({ bookingId, listingId: booking?.listing?._id });
-      setDisputeReason('');
-      setDisputeDesc('');
-      setDisputeAmount('');
-      return;
-    }
-    if (action === 'review') {
-      setReviewModal({ bookingId, listingId: booking?.listing?._id });
-      setReviewRating(0);
-      setReviewComment('');
-      return;
-    }
+  useEffect(() => {
+    if (!cameraActive) return;
+    let stream = null;
+    let intervalId = null;
 
-    // Status-change actions
-    const actionMap = {
-      approve: 'APPROVE',
-      reject: 'REJECT',
-      complete: 'COMPLETE',
-      cancel: 'CANCEL',
+    const startCamera = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (videoRef.current) videoRef.current.srcObject = stream;
+        if ('BarcodeDetector' in window) {
+          const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+          intervalId = setInterval(async () => {
+            if (!videoRef.current || videoRef.current.readyState < 2) return;
+            try {
+              const codes = await detector.detect(videoRef.current);
+              if (codes.length > 0 && codes[0].rawValue) {
+                handleConfirmScan(codes[0].rawValue);
+                setCameraActive(false);
+              }
+            } catch {
+              // ignore
+            }
+          }, 600);
+        }
+      } catch {
+        toast.error('Camera unavailable — enter QR code manually below.');
+        setCameraActive(false);
+      }
     };
+    startCamera();
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+    };
+  }, [cameraActive]);
 
-    if (actionMap[action]) {
-      try {
-        await patch(`/bookings/${bookingId}/status`, { action: actionMap[action] });
-        toast.success('Updated!');
-        fetchBookings();
-      } catch (err) {
-        toast.error(err.response?.data?.message || 'Action failed');
-      }
-      return;
-    }
-
-    if (action === 'handover') {
-      try {
-        await api.post(`/bookings/${bookingId}/handover`, new FormData());
-        toast.success('Handover marked!');
-        fetchBookings();
-      } catch (err) {
-        toast.error(err.response?.data?.message || 'Handover failed');
-      }
-      return;
-    }
-
-    if (action === 'return') {
-      try {
-        const form = new FormData();
-        form.append('condition', 'GOOD');
-        await api.post(`/bookings/${bookingId}/return`, form);
-        toast.success('Return marked!');
-        fetchBookings();
-      } catch (err) {
-        toast.error(err.response?.data?.message || 'Return failed');
-      }
-    }
-  };
-
-  const handlePayConfirm = async () => {
-    if (!payModal) return;
-    setPayLoading(true);
+  const handleMarkReturned = async (booking) => {
     try {
-      // Create order
-      const orderRes = await api.post('/payments/order', { bookingId: payModal.bookingId });
-      const orderId = orderRes.data?.data?.orderId || orderRes.data?.data?.id || 'TEST_ORDER';
-
-      // Mark as paid (test mode)
-      await api.post('/payments/verify', {
-        razorpay_order_id: orderId,
-        razorpay_payment_id: 'pay_test_' + Date.now(),
-        razorpay_signature: 'test_signature',
-        bookingId: payModal.bookingId,
-      });
-      toast.success('Payment confirmed!');
-      setPayModal(null);
+      await api.patch(`/bookings/${booking._id}/status`, { status: 'RETURNED' });
+      toast.success('Item returned! Please leave a rating.');
+      setReviewBooking(booking);
       fetchBookings();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Payment failed');
-    } finally {
-      setPayLoading(false);
+      toast.error(err.response?.data?.message || 'Could not update return status');
     }
   };
 
-  const handleDisputeSubmit = async () => {
-    if (!disputeModal) return;
-    if (!disputeReason) { toast.error('Select a reason'); return; }
-    if (!disputeDesc.trim()) { toast.error('Describe the issue'); return; }
-    setDisputeLoading(true);
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+    if (!reviewBooking) return;
     try {
-      await post('/disputes', {
-        bookingId: disputeModal.bookingId,
-        reason: disputeReason,
-        description: disputeDesc,
-        claimedDeduction: disputeAmount ? Number(disputeAmount) : 0,
-      });
-      toast.success('Dispute raised!');
-      setDisputeModal(null);
-      fetchBookings();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to raise dispute');
-    } finally {
-      setDisputeLoading(false);
-    }
-  };
-
-  const handleReviewSubmit = async () => {
-    if (!reviewModal) return;
-    if (reviewRating === 0) { toast.error('Select a rating'); return; }
-    setReviewLoading(true);
-    try {
-      await post('/reviews', {
-        bookingId: reviewModal.bookingId,
+      await api.post('/reviews', {
+        bookingId: reviewBooking._id,
         targetType: 'LISTING',
-        targetId: reviewModal.listingId,
-        rating: reviewRating,
-        comment: reviewComment,
+        targetId: reviewBooking.listing?._id,
+        rating,
+        comment,
       });
-      toast.success('Review submitted!');
-      setReviewModal(null);
+      toast.success('Review submitted & bonus points awarded!');
+      setReviewBooking(null);
+      setComment('');
+      fetchBookings();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to submit review');
-    } finally {
-      setReviewLoading(false);
+      toast.error(err.response?.data?.message || 'Could not submit review');
     }
   };
 
-  const currentList = tab === 'renting' ? asRenter : asOwner;
+  const allBookings = [...asRenter, ...asOwner];
+  const awaitingHandover = allBookings.filter((b) => b.status === 'CONFIRMED' && b.qrCodeToken);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="p-4 lg:p-6 max-w-3xl mx-auto"
-    >
-      <h1 className="text-2xl font-extrabold text-dark mb-6">My Rentals</h1>
+    <div className="flex flex-col gap-5 pb-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[28px] sm:text-[34px] font-extrabold tracking-tight text-[#111311]">
+            Rentals &amp; QR Handover
+          </h1>
+          <p className="text-[13px] text-[#6B6E68]">
+            In-person exchange: scan the QR pass at pickup to start the rental timer &amp; earn points.
+          </p>
+        </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-gray-200 mb-6">
-        <button
-          onClick={() => setTab('renting')}
-          className={`px-5 py-2.5 text-sm font-semibold transition-all border-b-2 ${
-            tab === 'renting' ? 'border-primary text-dark' : 'border-transparent text-muted hover:text-dark'
-          }`}
-        >
-          Renting ({asRenter.length})
-        </button>
-        <button
-          onClick={() => setTab('lending')}
-          className={`px-5 py-2.5 text-sm font-semibold transition-all border-b-2 ${
-            tab === 'lending' ? 'border-primary text-dark' : 'border-transparent text-muted hover:text-dark'
-          }`}
-        >
-          Lending ({asOwner.length})
-        </button>
+        <div className="inline-flex rounded-full bg-white border border-[#111311]/10 p-1">
+          <button
+            type="button"
+            onClick={() => setTab('passes')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-bold cursor-pointer ${
+              tab === 'passes' ? 'bg-[#111311] text-white' : 'text-[#6B6E68]'
+            }`}
+          >
+            <QrCode size={14} /> Passes ({allBookings.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('scanner')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-bold cursor-pointer ${
+              tab === 'scanner' ? 'bg-[#111311] text-white' : 'text-[#6B6E68]'
+            }`}
+          >
+            <ScanLine size={14} /> Scanner
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('hosted')}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-bold cursor-pointer ${
+              tab === 'hosted' ? 'bg-[#111311] text-white' : 'text-[#6B6E68]'
+            }`}
+          >
+            <Package size={14} /> Hosted ({hostedListings.length})
+          </button>
+        </div>
       </div>
 
-      {fetchLoading ? (
-        <div className="flex justify-center py-16">
-          <Spinner />
+      {loading ? (
+        <div className="rounded-[24px] bg-white p-8 text-center text-[#6B6E68]">Loading bookings...</div>
+      ) : tab === 'hosted' ? (
+        <div className="flex flex-col gap-3">
+          {hostedListings.length === 0 ? (
+            <div className="rounded-[26px] bg-white border border-[#111311]/8 p-8 text-center shadow-card">
+              <h2 className="text-[20px] font-extrabold text-[#111311]">No hosted items yet</h2>
+              <button
+                type="button"
+                onClick={() => navigate('/listings/create')}
+                className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#DBFA52] px-5 py-2.5 text-[13px] font-bold text-[#111311] cursor-pointer"
+              >
+                + Host an item
+              </button>
+            </div>
+          ) : (
+            hostedListings.map((item) => {
+              const activeBk = asOwner.find(
+                (b) =>
+                  (b.listing?._id || b.listing) === item._id &&
+                  ['CONFIRMED', 'ACTIVE'].includes(b.status)
+              );
+              const isRented = item.status === 'RENTED' || Boolean(activeBk);
+              return (
+                <div
+                  key={item._id}
+                  className="rounded-[24px] bg-white border border-[#111311]/8 p-4 shadow-card flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div
+                    onClick={() => navigate(`/listings/${item._id}`)}
+                    className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+                  >
+                    <img
+                      src={item.images?.[0]}
+                      alt={item.title}
+                      className="h-14 w-14 rounded-[14px] object-cover shrink-0 bg-[#F4F4EE]"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {item.itemCode && (
+                          <span className="rounded-full bg-[#111311] px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[#DBFA52]">
+                            {item.itemCode}
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                            isRented
+                              ? 'bg-[#FEF3C7] text-[#92400E]'
+                              : item.isPublished
+                              ? 'bg-[#E9F8B0] text-[#111311]'
+                              : 'bg-[#F4F4EE] text-[#6B6E68]'
+                          }`}
+                        >
+                          {isRented ? 'Rented Out' : item.isPublished ? 'Live for Rent' : 'Off-Rent'}
+                        </span>
+                      </div>
+                      <h3 className="text-[15px] font-bold text-[#111311] truncate mt-1">
+                        {item.title}
+                      </h3>
+                      <div className="text-[11px] text-[#6B6E68]">
+                        {item.pricingModel === 'month'
+                          ? `₹${item.pricePerMonth}/month`
+                          : `₹${item.pricePerDay}/day`}{' '}
+                        · Hosted for {item.maxHostDays || 30}d
+                        {activeBk?.returnDueAt && (
+                          <span className="ml-2 font-bold text-[#111311]">
+                            · Returns {new Date(activeBk.returnDueAt).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isRented}
+                    onClick={() => handleToggleVisibility(item)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12px] font-bold cursor-pointer disabled:opacity-50 ${
+                      item.isPublished
+                        ? 'bg-[#111311] text-white'
+                        : 'bg-[#DBFA52] text-[#111311]'
+                    }`}
+                  >
+                    {item.isPublished ? <EyeOff size={13} /> : <Eye size={13} />}
+                    {isRented ? 'Currently Rented' : item.isPublished ? 'Turn Off' : 'Put Up for Rent'}
+                  </button>
+                </div>
+              );
+            })
+          )}
         </div>
-      ) : currentList.length === 0 ? (
-        <div className="text-center py-16">
-          <p className="text-5xl mb-4">{tab === 'renting' ? '📦' : '🏷️'}</p>
-          <p className="font-semibold text-dark text-lg">No rentals yet</p>
-          <p className="text-muted text-sm mt-2">
-            {tab === 'renting' ? 'Start by browsing listings.' : 'List an item to start earning.'}
-          </p>
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={() => navigate(tab === 'renting' ? '/explore' : '/listings/create')}
-            className="mt-4"
-          >
-            {tab === 'renting' ? 'Explore Listings' : 'List an Item'}
-          </Button>
-        </div>
+      ) : tab === 'passes' ? (
+        allBookings.length === 0 ? (
+          <div className="rounded-[26px] bg-white border border-[#111311]/8 p-8 text-center shadow-card">
+            <h2 className="text-[20px] font-extrabold text-[#111311]">No rentals yet</h2>
+            <p className="mt-1 text-[13px] text-[#6B6E68]">
+              Book any item with Razorpay to generate your QR Handover Pass.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/explore')}
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#DBFA52] px-5 py-2.5 text-[13px] font-bold text-[#111311] cursor-pointer"
+            >
+              Browse gear <ArrowRight size={14} />
+            </button>
+          </div>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2">
+            {allBookings.map((bk) => {
+              if (bk.status === 'ACTIVE') {
+                return (
+                  <div key={bk._id} className="flex flex-col gap-2">
+                    <ActiveRentalTimerCard booking={bk} />
+                    <button
+                      type="button"
+                      onClick={() => handleMarkReturned(bk)}
+                      className="inline-flex items-center justify-center gap-2 rounded-full bg-white border border-[#111311]/12 py-2.5 text-[12px] font-bold text-[#111311] cursor-pointer"
+                    >
+                      <RotateCcw size={13} /> Mark Returned &amp; Rate Item
+                    </button>
+                  </div>
+                );
+              }
+
+              if (bk.status === 'RETURNED' || bk.status === 'COMPLETED') {
+                return (
+                  <div key={bk._id} className="rounded-[26px] bg-white border border-[#111311]/8 p-5 shadow-card">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E9F8B0] px-3 py-1 text-[11px] font-bold text-[#111311]">
+                      <CheckCircle2 size={12} /> {bk.status} · Deposit Settled
+                    </span>
+                    <h3 className="mt-3 text-[18px] font-bold text-[#111311]">{bk.listing?.title}</h3>
+                    <button
+                      type="button"
+                      onClick={() => setReviewBooking(bk)}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-4 py-2 text-[12px] font-bold text-[#DBFA52] cursor-pointer"
+                    >
+                      <Star size={12} /> Leave a Review
+                    </button>
+                  </div>
+                );
+              }
+
+              return (
+                <div key={bk._id} className="rounded-[28px] bg-[#111311] p-5 text-white shadow-pill flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="rounded-full bg-[#DBFA52] px-3 py-1 font-extrabold text-[#111311]">
+                        QR Handover Pass
+                      </span>
+                      <span className="font-mono text-white/70">{bk.qrCodeToken || bk._id.slice(-6)}</span>
+                    </div>
+                    <h3 className="mt-3 text-[20px] font-extrabold">{bk.listing?.title}</h3>
+                    <p className="text-[12px] text-white/70 mt-1">
+                      Total Paid: ₹{bk.totalAmount} · {bk.totalDays} days ({bk.durationType})
+                    </p>
+                    {bk.qrCodeToken && (
+                      <div className="mt-4 rounded-[20px] bg-white p-5 flex flex-col items-center">
+                        <QRCodeSVG value={bk.qrCodeToken} size={140} />
+                        <div className="mt-2 font-mono text-[12px] font-bold text-[#111311]">
+                          {bk.qrCodeToken}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  {bk.qrCodeToken && (
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmScan(bk.qrCodeToken)}
+                      className="mt-4 w-full flex items-center justify-between rounded-full bg-[#DBFA52] px-4 py-2.5 text-[13px] font-extrabold text-[#111311] cursor-pointer"
+                    >
+                      <span>Scan / Confirm Handover</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )
       ) : (
-        <div className="flex flex-col gap-4">
-          {currentList.map((booking) => (
-            <BookingCard key={booking._id} booking={booking} onAction={handleAction} />
-          ))}
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="rounded-[26px] bg-white border border-[#111311]/8 p-5 shadow-card">
+            <h2 className="text-[20px] font-extrabold text-[#111311]">Scan Handover QR Code</h2>
+            <p className="mt-1 text-[13px] text-[#6B6E68]">
+              Scan the QR code on the other person&apos;s phone to confirm in-person item handover.
+            </p>
+            <div className="mt-4 rounded-[20px] bg-[#111311] p-4 text-center text-white">
+              {cameraActive ? (
+                <div>
+                  <video ref={videoRef} autoPlay playsInline className="w-full h-56 object-cover rounded-[14px]" />
+                  <button
+                    type="button"
+                    onClick={() => setCameraActive(false)}
+                    className="mt-3 rounded-full bg-white/15 px-4 py-1.5 text-[12px] font-bold cursor-pointer"
+                  >
+                    Stop Camera
+                  </button>
+                </div>
+              ) : (
+                <div className="py-8 flex flex-col items-center">
+                  <Camera size={26} className="text-[#DBFA52]" />
+                  <button
+                    type="button"
+                    onClick={() => setCameraActive(true)}
+                    className="mt-3 rounded-full bg-[#DBFA52] px-5 py-2 text-[12px] font-extrabold text-[#111311] cursor-pointer"
+                  >
+                    Open Camera Scanner
+                  </button>
+                </div>
+              )}
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleConfirmScan(scanInput);
+              }}
+              className="mt-4 flex gap-2"
+            >
+              <input
+                type="text"
+                value={scanInput}
+                onChange={(e) => setScanInput(e.target.value)}
+                placeholder="Or enter QR token (RNT-...)"
+                className="flex-1 rounded-full bg-[#F4F4EE] px-4 py-2.5 text-[13px] font-mono focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded-full bg-[#111311] px-5 py-2.5 text-[13px] font-bold text-white cursor-pointer"
+              >
+                Confirm
+              </button>
+            </form>
+          </div>
+
+          <div className="rounded-[26px] bg-white border border-[#111311]/8 p-5 shadow-card">
+            <h3 className="text-[18px] font-extrabold text-[#111311]">
+              Pending Handovers ({awaitingHandover.length})
+            </h3>
+            <div className="mt-4 flex flex-col gap-3">
+              {awaitingHandover.map((bk) => (
+                <div key={bk._id} className="rounded-[18px] bg-[#F4F4EE] p-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-mono text-[11px] font-bold">{bk.qrCodeToken}</div>
+                    <div className="text-[14px] font-bold truncate">{bk.listing?.title}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmScan(bk.qrCodeToken)}
+                    className="shrink-0 rounded-full bg-[#111311] px-4 py-2 text-[12px] font-bold text-[#DBFA52] cursor-pointer"
+                  >
+                    Scan &amp; Confirm
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Pay Modal */}
-      <Modal isOpen={!!payModal} onClose={() => setPayModal(null)} title="Complete Payment">
-        {payModal && (
-          <div className="flex flex-col gap-4">
-            <div className="bg-background rounded-2xl p-4 text-center">
-              <p className="text-muted text-sm">Amount to pay</p>
-              <p className="text-3xl font-extrabold text-primary mt-1">₹{payModal.amount}</p>
-            </div>
-            <div className="bg-yellow-50 rounded-xl p-3 text-xs text-yellow-800">
-              Test mode: Payment will be simulated. No real money is charged.
-            </div>
-            <Button variant="primary" size="lg" loading={payLoading} onClick={handlePayConfirm} className="w-full">
-              Proceed to Pay ₹{payModal.amount}
-            </Button>
-            <Button variant="secondary" size="lg" onClick={() => setPayModal(null)} className="w-full">
-              Cancel
-            </Button>
-          </div>
-        )}
-      </Modal>
-
-      {/* Dispute Modal */}
-      <Modal isOpen={!!disputeModal} onClose={() => setDisputeModal(null)} title="Raise a Dispute">
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-dark">Reason</label>
-            <select
-              value={disputeReason}
-              onChange={(e) => setDisputeReason(e.target.value)}
-              className="rounded-2xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-primary bg-white"
-            >
-              <option value="">Select a reason</option>
-              {DISPUTE_REASONS.map((r) => (
-                <option key={r} value={r}>{r}</option>
+      {/* Rating & Feedback Modal */}
+      {reviewBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111311]/55 backdrop-blur-sm p-4">
+          <form onSubmit={handleSubmitReview} className="w-full max-w-md rounded-[28px] bg-white p-6 shadow-2xl">
+            <h3 className="text-[20px] font-extrabold text-[#111311]">Rate your rental</h3>
+            <p className="text-[12px] text-[#6B6E68] mt-1">{reviewBooking.listing?.title}</p>
+            <div className="mt-4 flex gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setRating(n)}
+                  className={`h-10 w-10 rounded-full font-bold cursor-pointer ${
+                    n <= rating ? 'bg-[#DBFA52] text-[#111311]' : 'bg-[#F4F4EE] text-[#6B6E68]'
+                  }`}
+                >
+                  {n}★
+                </button>
               ))}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-dark">Description</label>
+            </div>
             <textarea
-              value={disputeDesc}
-              onChange={(e) => setDisputeDesc(e.target.value)}
-              placeholder="Explain the issue in detail..."
               rows={3}
-              className="rounded-2xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-primary resize-none"
+              required
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="How was the item condition and handover?"
+              className="mt-4 w-full rounded-[16px] bg-[#F4F4EE] p-3 text-[13px] focus:outline-none"
             />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-dark">Claimed Deduction (₹)</label>
-            <input
-              type="number"
-              value={disputeAmount}
-              onChange={(e) => setDisputeAmount(e.target.value)}
-              placeholder="0"
-              min="0"
-              className="rounded-2xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-primary"
-            />
-          </div>
-          <Button variant="danger" size="lg" loading={disputeLoading} onClick={handleDisputeSubmit} className="w-full">
-            Submit Dispute
-          </Button>
-        </div>
-      </Modal>
-
-      {/* Review Modal */}
-      <Modal isOpen={!!reviewModal} onClose={() => setReviewModal(null)} title="Leave a Review">
-        <div className="flex flex-col gap-4">
-          <div className="flex justify-center gap-2">
-            {[1, 2, 3, 4, 5].map((s) => (
+            <div className="mt-4 flex gap-2">
               <button
-                key={s}
-                onMouseEnter={() => setReviewHover(s)}
-                onMouseLeave={() => setReviewHover(0)}
-                onClick={() => setReviewRating(s)}
-                className="transition-transform hover:scale-110"
+                type="button"
+                onClick={() => setReviewBooking(null)}
+                className="flex-1 rounded-full border border-[#111311]/15 py-2.5 text-[13px] font-bold cursor-pointer"
               >
-                <Star
-                  size={32}
-                  className={`${s <= (reviewHover || reviewRating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-200 fill-gray-200'} transition-colors`}
-                />
+                Cancel
               </button>
-            ))}
-          </div>
-          {reviewRating > 0 && (
-            <p className="text-center text-sm text-muted">
-              {['', 'Poor', 'Fair', 'Good', 'Very Good', 'Excellent'][reviewRating]}
-            </p>
-          )}
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-dark">Comment (optional)</label>
-            <textarea
-              value={reviewComment}
-              onChange={(e) => setReviewComment(e.target.value)}
-              placeholder="Share your experience..."
-              rows={3}
-              className="rounded-2xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-primary resize-none"
-            />
-          </div>
-          <Button variant="primary" size="lg" loading={reviewLoading} onClick={handleReviewSubmit} className="w-full">
-            Submit Review
-          </Button>
+              <button
+                type="submit"
+                className="flex-1 rounded-full bg-[#111311] py-2.5 text-[13px] font-bold text-[#DBFA52] cursor-pointer"
+              >
+                Submit Rating
+              </button>
+            </div>
+          </form>
         </div>
-      </Modal>
-    </motion.div>
+      )}
+    </div>
   );
 }
