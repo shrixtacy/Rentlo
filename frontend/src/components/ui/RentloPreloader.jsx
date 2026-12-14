@@ -12,17 +12,17 @@ export default function RentloPreloader() {
     if (!visible) return;
 
     const stepTimers = LETTERS.map((_, idx) =>
-      setTimeout(() => setActiveIdx(idx), idx * 115)
+      setTimeout(() => setActiveIdx(idx), idx * 70)
     );
 
     const settleTimer = setTimeout(() => {
       setSettled(true);
-    }, LETTERS.length * 115 + 40);
+    }, LETTERS.length * 70 + 30);
 
     const hideTimer = setTimeout(() => {
       sessionStorage.setItem('rentlo_preloader_seen', '1');
       setVisible(false);
-    }, 1150);
+    }, 680);
 
     return () => {
       stepTimers.forEach(clearTimeout);

@@ -181,7 +181,10 @@ export default function Rentals() {
     }
   };
 
-  const allBookings = [...asRenter, ...asOwner];
+  const allBookings = [
+    ...asRenter.map((b) => ({ ...b, _role: 'renter' })),
+    ...asOwner.map((b) => ({ ...b, _role: 'owner' })),
+  ];
   const awaitingHandover = allBookings.filter((b) => b.status === 'CONFIRMED' && b.qrCodeToken);
 
   return (
@@ -337,7 +340,9 @@ export default function Rentals() {
           <div className="grid gap-5 md:grid-cols-2">
             {allBookings.map((bk) => {
               const ownerId = bk.owner?._id || bk.owner;
-              const isHost = Boolean(user?._id && ownerId === user._id);
+              const isHost =
+                bk._role === 'owner' ||
+                Boolean(user?._id && ownerId && String(ownerId) === String(user._id));
 
               if (bk.status === 'ACTIVE') {
                 return (
@@ -383,7 +388,7 @@ export default function Rentals() {
                           onClick={() => handleEndRentEarly(bk)}
                           className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#111311]/15 py-2.5 px-4 text-[12px] font-bold text-[#111311] cursor-pointer"
                         >
-                          <RotateCcw size={13} /> End Rent
+                          <RotateCcw size={13} /> Return Item
                         </button>
                       </div>
                     )}

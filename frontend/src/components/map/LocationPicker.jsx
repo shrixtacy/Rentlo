@@ -48,6 +48,8 @@ export default function LocationPicker({
       center: [lat, lng],
       zoom: 15,
       zoomControl: false,
+      scrollWheelZoom: false,
+      tap: false,
     });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {

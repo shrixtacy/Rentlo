@@ -37,6 +37,9 @@ export default function NearbyRentalsMap({ listings = [], hotspots = [] }) {
       center: userCoords,
       zoom: 13,
       zoomControl: false,
+      dragging: !L.Browser.mobile,
+      scrollWheelZoom: false,
+      tap: false,
     });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -208,10 +211,29 @@ export default function NearbyRentalsMap({ listings = [], hotspots = [] }) {
         </div>
       </div>
 
-      <div
-        ref={mapContainerRef}
-        className="h-[250px] sm:h-[290px] w-full rounded-[20px] overflow-hidden border border-white/15 z-0"
-      />
+      <div className="relative">
+        <div
+          ref={mapContainerRef}
+          className="h-[250px] sm:h-[290px] w-full rounded-[20px] overflow-hidden border border-white/15 z-0"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            const map = mapInstanceRef.current;
+            if (!map) return;
+            if (map.dragging.enabled()) {
+              map.dragging.disable();
+              toast('Map scroll locked (page scroll smooth)');
+            } else {
+              map.dragging.enable();
+              toast('Map pan unlocked');
+            }
+          }}
+          className="sm:hidden absolute top-2.5 right-2.5 z-[400] rounded-full bg-[#111311]/90 border border-[#DBFA52]/40 px-2.5 py-1 text-[10px] font-bold text-[#DBFA52] shadow cursor-pointer"
+        >
+          Tap to Pan Map
+        </button>
+      </div>
 
       {selected?.data && (
         <div className="mt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[18px] bg-[#1B1E1B] border border-white/10 p-3">
