@@ -3,7 +3,14 @@ import { Server } from 'socket.io';
 export function initSocket(httpServer) {
   const io = new Server(httpServer, {
     cors: {
-      origin: process.env.CLIENT_URL || process.env.FRONTEND_URL || '*',
+      origin: [
+        'https://rentlo-app.vercel.app',
+        'https://rentlo-landing.vercel.app',
+        'http://localhost:5173',
+        'http://localhost:3000',
+        ...(process.env.CLIENT_URL ? [process.env.CLIENT_URL] : []),
+        ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+      ],
       credentials: true,
     },
   });

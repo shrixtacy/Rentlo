@@ -142,12 +142,12 @@ export default function Login() {
           <p className="text-muted text-sm mt-2">Borrow anything, from anyone, nearby.</p>
         </div>
 
-        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
+        <div className="auth-card bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
           {/* Tabs */}
-          <div className="flex bg-background rounded-2xl p-1 mb-6">
+          <div className="auth-tabs flex bg-background rounded-2xl p-1 mb-6">
             <button
               className={`flex-1 py-2 text-sm font-semibold rounded-xl transition-all duration-200 ${
-                tab === 'password' ? 'bg-white text-dark shadow-sm' : 'text-muted'
+                tab === 'password' ? 'auth-tab-active bg-white text-dark shadow-sm' : 'text-muted'
               }`}
               onClick={() => setTab('password')}
             >
@@ -155,7 +155,7 @@ export default function Login() {
             </button>
             <button
               className={`flex-1 py-2 text-sm font-semibold rounded-xl transition-all duration-200 ${
-                tab === 'otp' ? 'bg-white text-dark shadow-sm' : 'text-muted'
+                tab === 'otp' ? 'auth-tab-active bg-white text-dark shadow-sm' : 'text-muted'
               }`}
               onClick={() => setTab('otp')}
             >
@@ -260,7 +260,7 @@ export default function Login() {
           <button
             type="button"
             onClick={handleGoogleSignIn}
-            className="mt-5 w-full flex items-center justify-center gap-2 rounded-full bg-white border border-gray-200 py-3 text-sm font-bold text-[#111311] hover:bg-gray-50 cursor-pointer"
+            className="auth-google-btn mt-5 w-full flex items-center justify-center gap-2 rounded-full bg-white border border-gray-200 py-3 text-sm font-bold text-[#111311] hover:bg-gray-50 cursor-pointer"
           >
             <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="h-4 w-4" />
             Continue with Google

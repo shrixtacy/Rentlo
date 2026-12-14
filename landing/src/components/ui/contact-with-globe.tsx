@@ -476,7 +476,11 @@ export function ContactWithGlobe({ className }: ContactWithGlobeProps) {
     setError(null);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL ||
+        (process.env.NODE_ENV === 'production'
+          ? 'https://rentlo-backend.vercel.app/api'
+          : 'http://localhost:5000/api');
       if (apiUrl) {
         await fetch(`${apiUrl}/contact`, {
           method: 'POST',

@@ -6,7 +6,9 @@ import CardNav, { type CardNavItem } from './ui/CardNav';
 import PushpinTearFooter from './ui/pushpin-tear-footer';
 
 export function SiteHeader() {
-  const appUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL || 'http://localhost:5173';
+  const appUrl =
+    process.env.NEXT_PUBLIC_DASHBOARD_URL ||
+    (process.env.NODE_ENV === 'production' ? 'https://rentlo-app.vercel.app' : 'http://localhost:5173');
 
   const items: CardNavItem[] = [
     {
@@ -68,7 +70,9 @@ export function SiteHeader() {
 }
 
 export function InteractiveEnvelopeFooter() {
-  const appUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL || 'http://localhost:5173';
+  const appUrl =
+    process.env.NEXT_PUBLIC_DASHBOARD_URL ||
+    (process.env.NODE_ENV === 'production' ? 'https://rentlo-app.vercel.app' : 'http://localhost:5173');
 
   return (
     <div className="sticky bottom-0 z-0 w-full">

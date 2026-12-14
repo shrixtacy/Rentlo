@@ -113,7 +113,7 @@ export default function Register() {
           <p className="text-muted text-sm mt-2">Create your account</p>
         </div>
 
-        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
+        <div className="auth-card bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <Input
               label="Full Name"
@@ -218,7 +218,7 @@ export default function Register() {
           <button
             type="button"
             onClick={handleGoogleSignIn}
-            className="mt-4 w-full flex items-center justify-center gap-2 rounded-full bg-white border border-gray-200 py-3 text-sm font-bold text-[#111311] hover:bg-gray-50 cursor-pointer"
+            className="auth-google-btn mt-4 w-full flex items-center justify-center gap-2 rounded-full bg-white border border-gray-200 py-3 text-sm font-bold text-[#111311] hover:bg-gray-50 cursor-pointer"
           >
             <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="h-4 w-4" />
             Continue with Google

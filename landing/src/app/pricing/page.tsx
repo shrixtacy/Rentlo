@@ -12,7 +12,9 @@ import { InteractiveEnvelopeFooter, SiteHeader } from '../../components/SiteChro
 
 export default function PricingPage() {
   const [currency, setCurrency] = useState<SupportedCurrency>('INR');
-  const appUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL || 'http://localhost:5173';
+  const appUrl =
+    process.env.NEXT_PUBLIC_DASHBOARD_URL ||
+    (process.env.NODE_ENV === 'production' ? 'https://rentlo-app.vercel.app' : 'http://localhost:5173');
 
   return (
     <div className="min-h-screen">

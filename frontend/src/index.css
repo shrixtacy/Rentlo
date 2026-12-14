@@ -44,6 +44,7 @@ html.dark {
 }
 
 html.dark body,
+html.dark .bg-background,
 html.dark .bg-\[\#F4F4EE\],
 html.dark .bg-\[\#F4F4EE\]\/95,
 html.dark .bg-\[\#F4F4EE\]\/90,
@@ -123,4 +124,51 @@ html.dark select {
   background-color: #1C201C !important;
   color: #FFFFFF !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Auth Pages (Sign In / Sign Up): Black page background + Lemon Green card */
+html.dark .auth-card {
+  background-color: #DBFA52 !important;
+  color: #111311 !important;
+  border-color: rgba(17, 19, 17, 0.15) !important;
+}
+
+html.dark .auth-card .text-dark,
+html.dark .auth-card label,
+html.dark .auth-card a {
+  color: #111311 !important;
+}
+
+html.dark .auth-card .text-muted {
+  color: rgba(17, 19, 17, 0.72) !important;
+}
+
+html.dark .auth-card input {
+  background-color: #FFFFFF !important;
+  color: #111311 !important;
+  border-color: rgba(17, 19, 17, 0.15) !important;
+}
+
+html.dark .auth-card input::placeholder {
+  color: rgba(17, 19, 17, 0.45) !important;
+}
+
+html.dark .auth-card .auth-tabs {
+  background-color: rgba(17, 19, 17, 0.12) !important;
+}
+
+html.dark .auth-card .auth-tab-active {
+  background-color: #111311 !important;
+  color: #DBFA52 !important;
+}
+
+html.dark .auth-card button[type='submit'] {
+  background-color: #111311 !important;
+  color: #DBFA52 !important;
+}
+
+html.dark .auth-card .auth-google-btn {
+  background-color: #FFFFFF !important;
+  color: #111311 !important;
+  border-color: rgba(17, 19, 17, 0.15) !important;
 }

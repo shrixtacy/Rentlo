@@ -17,9 +17,21 @@ app.use(async (req, res, next) => {
   }
 });
 
+const ALLOWED_ORIGINS = [
+  'https://rentlo-app.vercel.app',
+  'https://rentlo-landing.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map((s) => s.trim()) : []),
+  ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+];
+
 // Global Middlewares
 app.use(cors({
-  origin: process.env.CLIENT_URL || process.env.FRONTEND_URL || '*',
+  origin: (origin, cb) => {
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    return cb(null, true); // allow preview deployments too
+  },
   credentials: true,
 }));
 
