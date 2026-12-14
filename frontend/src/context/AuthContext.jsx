@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useReducer, useEffect } from 'react';
+import api from '../lib/api';
 
 const AuthContext = createContext(null);
 
@@ -12,9 +13,15 @@ const initialState = {
 function authReducer(state, action) {
   switch (action.type) {
     case 'LOGIN':
-      return { ...state, user: action.payload.user, token: action.payload.token, isAuthenticated: true, isLoading: false };
+      return {
+        ...state,
+        user: action.payload.user,
+        token: action.payload.token,
+        isAuthenticated: true,
+        isLoading: false,
+      };
     case 'LOGOUT':
-      return { ...initialState, isLoading: false };
+      return { user: null, token: null, isAuthenticated: false, isLoading: false };
     case 'UPDATE_USER':
       return { ...state, user: { ...state.user, ...action.payload } };
     case 'SET_LOADING':
@@ -29,12 +36,32 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const token = localStorage.getItem('rentlo_token');
-    const user = localStorage.getItem('rentlo_user');
-    if (token && user) {
-      dispatch({ type: 'LOGIN', payload: { token, user: JSON.parse(user) } });
-    } else {
+    const savedUser = localStorage.getItem('rentlo_user');
+    if (!token) {
       dispatch({ type: 'SET_LOADING', payload: false });
+      return;
     }
+    if (savedUser) {
+      try {
+        dispatch({ type: 'LOGIN', payload: { token, user: JSON.parse(savedUser) } });
+      } catch {
+        // continue to verify with /auth/me
+      }
+    }
+    api
+      .get('/auth/me')
+      .then((res) => {
+        const user = res.data?.data?.user;
+        if (user) {
+          localStorage.setItem('rentlo_user', JSON.stringify(user));
+          dispatch({ type: 'LOGIN', payload: { token, user } });
+        }
+      })
+      .catch(() => {
+        localStorage.removeItem('rentlo_token');
+        localStorage.removeItem('rentlo_user');
+        dispatch({ type: 'LOGOUT' });
+      });
   }, []);
 
   const login = (user, token) => {
