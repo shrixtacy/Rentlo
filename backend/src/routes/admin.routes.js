@@ -13,7 +13,7 @@ const router = Router();
 
 const verifyAdminAccess = (req, res, next) => {
   const adminKey = req.headers['x-admin-key'];
-  const expectedKey = process.env.ADMIN_KEY || 'rentlo-admin-2026';
+  const expectedKey = process.env.ADMIN_KEY || 'Rentlo@2026';
   if (adminKey && adminKey === expectedKey) {
     return next();
   }

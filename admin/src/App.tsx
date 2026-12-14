@@ -135,10 +135,6 @@ export default function App() {
           >
             {loading ? "Verifying..." : "Enter Admin Portal"}
           </button>
-
-          <p className="mt-4 text-center font-mono text-[11px] text-white/40">
-            Default local key: rentlo-admin-2026 (override via ADMIN_KEY env)
-          </p>
         </form>
       </div>
     );
