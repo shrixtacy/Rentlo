@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trophy, Crown, Star, ShieldCheck, MapPin, ArrowRight } from 'lucide-react';
 import api from '../lib/api';
+import { ListSkeleton } from '../components/ui/Skeleton';
 
 function PodiumAvatar({ person, ringClass }) {
   const isImage =
@@ -57,9 +58,7 @@ export default function Leaderboard() {
       </div>
 
       {loading ? (
-        <div className="rounded-[24px] bg-white p-8 text-center text-[#6B6E68]">
-          Loading leaderboard...
-        </div>
+        <ListSkeleton count={5} />
       ) : (
         <>
           {/* 1-2-3 Podium: #2 Left, #1 Center (Golden), #3 Right */}

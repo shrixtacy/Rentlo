@@ -1,23 +1,27 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
+import { ThemeProvider } from './context/ThemeContext';
 import Layout from './components/layout/Layout';
 import PwaInstallBanner from './components/layout/PwaInstallBanner';
-import Home from './pages/Home';
-import Explore from './pages/Explore';
-import Rentals from './pages/Rentals';
-import Messages from './pages/Messages';
-import Leaderboard from './pages/Leaderboard';
-import Profile from './pages/Profile';
-import PublicProfile from './pages/PublicProfile';
-import Wallet from './pages/Wallet';
-import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
-import Setup from './pages/auth/Setup';
-import CreateListing from './pages/listings/CreateListing';
-import ListingDetail from './pages/listings/ListingDetail';
+import ErrorBoundary from './components/ui/ErrorBoundary';
+import { PageSkeleton } from './components/ui/Skeleton';
 import Spinner from './components/ui/Spinner';
+
+const Home = lazy(() => import('./pages/Home'));
+const Explore = lazy(() => import('./pages/Explore'));
+const Rentals = lazy(() => import('./pages/Rentals'));
+const Messages = lazy(() => import('./pages/Messages'));
+const Leaderboard = lazy(() => import('./pages/Leaderboard'));
+const Profile = lazy(() => import('./pages/Profile'));
+const PublicProfile = lazy(() => import('./pages/PublicProfile'));
+const Wallet = lazy(() => import('./pages/Wallet'));
+const Login = lazy(() => import('./pages/auth/Login'));
+const Register = lazy(() => import('./pages/auth/Register'));
+const Setup = lazy(() => import('./pages/auth/Setup'));
+const CreateListing = lazy(() => import('./pages/listings/CreateListing'));
+const ListingDetail = lazy(() => import('./pages/listings/ListingDetail'));
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -90,9 +94,10 @@ function AppRoutes() {
   }
 
   return (
-    <>
+    <ErrorBoundary>
       <RoutePersistence isAuthenticated={isAuthenticated} />
-      <Routes>
+      <Suspense fallback={<PageSkeleton />}>
+        <Routes>
       <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <Login />} />
       <Route path="/register" element={isAuthenticated ? <Navigate to="/" replace /> : <Register />} />
 
@@ -153,11 +158,10 @@ function AppRoutes() {
         }
       />
     </Routes>
-    </>
+      </Suspense>
+    </ErrorBoundary>
   );
 }
-
-import { ThemeProvider } from './context/ThemeContext';
 
 export default function App() {
   return (

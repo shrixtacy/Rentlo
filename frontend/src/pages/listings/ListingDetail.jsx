@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { DetailSkeleton } from '../../components/ui/Skeleton';
 import {
   ArrowLeft,
   ArrowRight,
@@ -61,9 +62,7 @@ export default function ListingDetail() {
   }, [startDate, endDate]);
 
   if (loading) {
-    return (
-      <div className="rounded-[24px] bg-white p-8 text-center text-[#6B6E68]">Loading item...</div>
-    );
+    return <DetailSkeleton />;
   }
 
   if (!listing) {

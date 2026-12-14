@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, Sparkles, ShieldCheck, MapPin, Star } from 'lucide-react';
 import api from '../lib/api';
 import AskRentloAIModal from '../components/ai/AskRentloAIModal';
+import { CardGridSkeleton } from '../components/ui/Skeleton';
 
 const CATEGORIES = [
   { key: '', label: 'All' },
@@ -102,9 +103,7 @@ export default function Explore() {
       </div>
 
       {loading ? (
-        <div className="rounded-[24px] bg-white p-8 text-center text-[14px] text-[#6B6E68]">
-          Loading listings...
-        </div>
+        <CardGridSkeleton count={6} />
       ) : listings.length === 0 ? (
         <div className="rounded-[24px] bg-white p-8 text-center text-[14px] text-[#6B6E68]">
           No items match your search. Try asking Rentlo AI or host the first item!

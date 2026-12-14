@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Package } from 'lucide-react';
 import api from '../lib/api';
 import AdmitOneTicket from '../components/ui/admit-one-ticket';
+import { DetailSkeleton } from '../components/ui/Skeleton';
 
 export default function PublicProfile() {
   const { id } = useParams();
@@ -24,7 +25,7 @@ export default function PublicProfile() {
   }, [id]);
 
   if (loading) {
-    return <div className="rounded-[24px] bg-white p-8 text-center text-[#6B6E68]">Loading profile...</div>;
+    return <DetailSkeleton />;
   }
 
   if (!profile) {

@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { QrCode, ScanLine, CheckCircle2, Camera, ArrowRight, RotateCcw, Star, Package, Eye, EyeOff } from 'lucide-react';
 import api from '../lib/api';
 import ActiveRentalTimerCard from '../components/bookings/ActiveRentalTimerCard';
+import { ListSkeleton } from '../components/ui/Skeleton';
 
 export default function Rentals() {
   const navigate = useNavigate();
@@ -188,7 +189,7 @@ export default function Rentals() {
       </div>
 
       {loading ? (
-        <div className="rounded-[24px] bg-white p-8 text-center text-[#6B6E68]">Loading bookings...</div>
+        <ListSkeleton count={4} />
       ) : tab === 'hosted' ? (
         <div className="flex flex-col gap-3">
           {hostedListings.length === 0 ? (

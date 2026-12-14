@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CardGridSkeleton } from '../components/ui/Skeleton';
 import {
   Sparkles,
   Search,
@@ -265,6 +266,9 @@ export default function Home() {
           </button>
         </div>
 
+        {loading ? (
+          <CardGridSkeleton count={4} />
+        ) : (
         <div className="grid gap-3 md:grid-cols-2 min-w-0">
           {filteredListings.map((item) => (
             <div
@@ -314,6 +318,7 @@ export default function Home() {
             </div>
           ))}
         </div>
+        )}
       </div>
 
       {/* 8. Top Lenders Strip */}
