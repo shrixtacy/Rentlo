@@ -1,6 +1,9 @@
 import crypto from 'crypto';
 import Booking from '../models/booking.model.js';
 import Payment from '../models/payment.model.js';
+import User from '../models/user.model.js';
+import WalletTransaction from '../models/walletTransaction.model.js';
+import Listing from '../models/listing.model.js';
 import { razorpayInstance } from '../configs/razorpay.config.js';
 
 const isRealRazorpay = () => {
@@ -84,13 +87,116 @@ export const verifyPayment = async ({ bookingId, razorpayOrderId, razorpayPaymen
     { new: true }
   );
 
+  const randomCode = Math.floor(1000 + Math.random() * 9000);
+  const qrCodeToken = `RNT-${randomCode}-${bookingId.toString().slice(-4).toUpperCase()}`;
+
   const booking = await Booking.findByIdAndUpdate(
     bookingId,
-    { status: 'CONFIRMED' },
+    { status: 'CONFIRMED', qrCodeToken },
     { new: true }
-  );
+  ).populate('listing', 'title images pricePerDay');
+
+  if (booking) {
+    await settleBookingToWallet(booking, 'Razorpay Checkout');
+  }
 
   return { payment, booking };
+};
+
+export async function settleBookingToWallet(booking, methodLabel = 'Razorpay') {
+  const commissionRate = booking.durationType === 'month' ? 0.2 : 0.02;
+  const commissionAmount = Math.round(booking.rentalFee * commissionRate);
+  const hostNetAmount = Math.max(0, booking.rentalFee - commissionAmount);
+
+  // Credit host's Rentlo Vault wallet (rentalFee minus 2% or 20% platform commission)
+  await Promise.all([
+    User.findByIdAndUpdate(booking.owner, {
+      $inc: { walletBalance: hostNetAmount, totalEarned: hostNetAmount },
+    }),
+    Listing.findByIdAndUpdate(booking.listing?._id || booking.listing, {
+      status: 'RENTED',
+    }),
+  ]);
+
+  await WalletTransaction.create([
+    {
+      user: booking.owner,
+      type: 'RENTAL_PAYOUT',
+      direction: 'CREDIT',
+      grossAmount: booking.rentalFee,
+      commissionRate: commissionRate * 100,
+      commissionAmount,
+      netAmount: hostNetAmount,
+      listing: booking.listing?._id || booking.listing,
+      booking: booking._id,
+      title: `Earned from ${booking.listing?.title || 'Rental'}`,
+      methodLabel: `${commissionRate * 100}% platform fee deducted`,
+      status: 'COMPLETED',
+    },
+    {
+      user: booking.renter,
+      type: 'RENTAL_PAYMENT',
+      direction: 'DEBIT',
+      grossAmount: booking.totalAmount,
+      commissionRate: commissionRate * 100,
+      commissionAmount,
+      netAmount: booking.totalAmount,
+      listing: booking.listing?._id || booking.listing,
+      booking: booking._id,
+      title: `Rented ${booking.listing?.title || 'Item'}`,
+      methodLabel,
+      status: 'COMPLETED',
+    },
+  ]);
+}
+
+export const payWithWallet = async (bookingId, renterId) => {
+  const booking = await Booking.findById(bookingId).populate('listing', 'title images pricePerDay');
+  if (!booking) {
+    const err = new Error('Booking not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (booking.renter.toString() !== renterId) {
+    const err = new Error('Not authorized');
+    err.statusCode = 403;
+    throw err;
+  }
+  const renter = await User.findById(renterId);
+  if (!renter || (renter.walletBalance || 0) < booking.totalAmount) {
+    const err = new Error('Insufficient Rentlo Vault balance');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  renter.walletBalance -= booking.totalAmount;
+  await renter.save();
+
+  const randomCode = Math.floor(1000 + Math.random() * 9000);
+  const qrCodeToken = `RNT-${randomCode}-${bookingId.toString().slice(-4).toUpperCase()}`;
+
+  booking.status = 'CONFIRMED';
+  booking.qrCodeToken = qrCodeToken;
+  await booking.save();
+
+  await Payment.create({
+    booking: bookingId,
+    renter: renterId,
+    razorpayOrderId: `wallet_${Date.now()}`,
+    razorpayPaymentId: `wpay_${Date.now()}`,
+    amount: booking.totalAmount,
+    currency: 'INR',
+    status: 'HELD',
+    breakdown: {
+      rentAmount: booking.rentalFee,
+      depositAmount: booking.securityDeposit,
+      serviceFee: booking.serviceFee,
+    },
+  });
+
+  await settleBookingToWallet(booking, 'Rentlo Vault');
+
+  return { booking, walletBalance: renter.walletBalance };
 };
 
 export const handleWebhook = async (payload, signature) => {
