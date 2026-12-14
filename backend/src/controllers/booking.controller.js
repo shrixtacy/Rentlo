@@ -332,3 +332,42 @@ export const scanReturnQR = asyncHandler(async (req, res) => {
 
   return successResponse(res, 200, 'Return confirmed via Return QR Pass', { booking });
 });
+
+export const endRentalEarly = asyncHandler(async (req, res) => {
+  const booking = await Booking.findById(req.params.id).populate('listing', 'title');
+  if (!booking) {
+    const err = new Error('Booking not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (booking.renter.toString() !== req.user.id) {
+    const err = new Error('Only the renter can end this rental');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (booking.status !== 'ACTIVE') {
+    const err = new Error('Only active rentals can be ended');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  booking.status = 'RETURNED';
+  booking.returnedAt = new Date();
+  await booking.save();
+
+  await Listing.findByIdAndUpdate(booking.listing?._id || booking.listing, {
+    status: 'AVAILABLE',
+  });
+
+  await createNotification({
+    io: req.app.get('io'),
+    recipientId: booking.owner,
+    type: 'RETURN_CONFIRMED',
+    title: 'Rental Ended by Renter',
+    message: `Renter ended the rental early for ${booking.listing?.title || 'your item'}.`,
+    link: '/rentals',
+    metadata: { bookingId: booking._id },
+  });
+
+  return successResponse(res, 200, 'Rental ended! Please leave a review.', { booking });
+});

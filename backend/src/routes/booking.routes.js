@@ -8,6 +8,7 @@ import {
   getMyBookings,
   scanHandoverQR,
   scanReturnQR,
+  endRentalEarly,
   requestBookingExtension,
   respondBookingExtension,
   saveMeetingSummary,
@@ -26,6 +27,7 @@ router.get('/:id', verifyToken, getBookingById);
 router.patch('/:id/status', verifyToken, updateBookingStatusController);
 router.post('/:id/extend-request', verifyToken, requestBookingExtension);
 router.patch('/:id/extend-respond', verifyToken, respondBookingExtension);
+router.post('/:id/end-early', verifyToken, endRentalEarly);
 router.patch('/:id/meeting-summary', verifyToken, saveMeetingSummary);
 router.post('/:id/handover', verifyToken, uploadHandoverPhotos, handoverInspection);
 router.post('/:id/return', verifyToken, uploadReturnPhotos, returnInspection);

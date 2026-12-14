@@ -103,6 +103,17 @@ export default function Rentals() {
     }
   };
 
+  const handleEndRentEarly = async (booking) => {
+    try {
+      await api.post(`/bookings/${booking._id}/end-early`);
+      toast.success('Rental ended! Please leave a review.');
+      setReviewBooking(booking);
+      fetchBookings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not end rental');
+    }
+  };
+
   useEffect(() => {
     if (!cameraActive) return;
     let stream = null;
@@ -364,9 +375,16 @@ export default function Rentals() {
                             onClick={() => handleRequestExtension(bk._id, 1)}
                             className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#111311] py-2.5 px-4 text-[12px] font-bold text-[#DBFA52] cursor-pointer"
                           >
-                            <Clock size={13} /> Request +1 Day Extension
+                            <Clock size={13} /> Extend +1d
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => handleEndRentEarly(bk)}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white border border-[#111311]/15 py-2.5 px-4 text-[12px] font-bold text-[#111311] cursor-pointer"
+                        >
+                          <RotateCcw size={13} /> End Rent
+                        </button>
                       </div>
                     )}
 
