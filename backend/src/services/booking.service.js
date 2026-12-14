@@ -12,7 +12,14 @@ const getDatesInRange = (startDate, endDate) => {
   return dates;
 };
 
-export const createBooking = async ({ listingId, renterId, startDate, endDate, renterNote }) => {
+export const createBooking = async ({
+  listingId,
+  renterId,
+  startDate,
+  endDate,
+  durationType = 'day',
+  renterNote,
+}) => {
   const listing = await Listing.findById(listingId);
   if (!listing) {
     const err = new Error('Listing not found');
@@ -27,7 +34,7 @@ export const createBooking = async ({ listingId, renterId, startDate, endDate, r
 
   const start = new Date(startDate);
   const end = new Date(endDate);
-  const totalDays = Math.ceil((end - start) / (1000 * 60 * 60 * 24));
+  const totalDays = Math.max(1, Math.ceil((end - start) / (1000 * 60 * 60 * 24)));
 
   const blockedTimes = listing.blockedDates.map((d) => new Date(d).getTime());
   for (let i = 0; i < totalDays; i++) {
@@ -39,9 +46,18 @@ export const createBooking = async ({ listingId, renterId, startDate, endDate, r
     }
   }
 
-  const rentalFee = totalDays * listing.pricePerDay;
-  const serviceFee = rentalFee * 0.05;
-  const securityDeposit = listing.securityDeposit;
+  let rentalFee = totalDays * listing.pricePerDay;
+  if (durationType === 'week') {
+    const weeks = Math.max(1, Math.ceil(totalDays / 7));
+    rentalFee = weeks * (listing.pricePerWeek || listing.pricePerDay * 6);
+  } else if (durationType === 'month') {
+    const months = Math.max(1, Math.ceil(totalDays / 30));
+    rentalFee = months * (listing.pricePerMonth || listing.pricePerDay * 22);
+  }
+
+  const commissionRate = durationType === 'month' ? 0.2 : 0.02;
+  const serviceFee = Math.round(rentalFee * commissionRate);
+  const securityDeposit = listing.securityDeposit || 0;
   const totalAmount = rentalFee + securityDeposit + serviceFee;
   const paymentDeadline = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
@@ -51,6 +67,7 @@ export const createBooking = async ({ listingId, renterId, startDate, endDate, r
     owner: listing.owner,
     startDate: start,
     endDate: end,
+    durationType,
     totalDays,
     rentalFee,
     serviceFee,
@@ -101,6 +118,10 @@ export const updateBookingStatus = async (bookingId, userId, status, role) => {
   booking.status = status;
   await booking.save();
 
+  if (status === 'RETURNED' || status === 'COMPLETED' || status === 'REJECTED' || status === 'CANCELLED') {
+    await Listing.findByIdAndUpdate(booking.listing, { status: 'AVAILABLE' });
+  }
+
   if (status === 'REJECTED' || status === 'CANCELLED') {
     const datesToRemove = getDatesInRange(booking.startDate, booking.endDate);
     const removeTimestamps = datesToRemove.map((d) => d.getTime());
@@ -116,25 +137,25 @@ export const updateBookingStatus = async (bookingId, userId, status, role) => {
   return booking;
 };
 
-export const getBookingsForUser = async (userId, role, page = 1, limit = 20) => {
-  const query = role === 'owner' ? { owner: userId } : { renter: userId };
-  const skip = (parseInt(page) - 1) * parseInt(limit);
-
-  const [bookings, total] = await Promise.all([
-    Booking.find(query)
-      .populate('listing', 'title images pricePerDay')
-      .populate('renter', 'name avatar')
-      .populate('owner', 'name avatar')
+export const getBookingsForUser = async (userId, page = 1, limit = 30) => {
+  const [asRenter, asOwner] = await Promise.all([
+    Booking.find({ renter: userId })
+      .populate('listing', 'title images pricePerDay location securityDeposit')
+      .populate('renter', 'name avatar phone')
+      .populate('owner', 'name avatar phone rentalPoints avgRating')
       .sort({ createdAt: -1 })
-      .skip(skip)
       .limit(parseInt(limit)),
-    Booking.countDocuments(query),
+    Booking.find({ owner: userId })
+      .populate('listing', 'title images pricePerDay location securityDeposit')
+      .populate('renter', 'name avatar phone')
+      .populate('owner', 'name avatar phone rentalPoints avgRating')
+      .sort({ createdAt: -1 })
+      .limit(parseInt(limit)),
   ]);
 
   return {
-    bookings,
-    total,
-    page: parseInt(page),
-    pages: Math.ceil(total / parseInt(limit)),
+    asRenter,
+    asOwner,
+    bookings: asRenter,
   };
 };

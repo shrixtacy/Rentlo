@@ -6,6 +6,8 @@ import {
   handoverInspection,
   returnInspection,
   getMyBookings,
+  scanHandoverQR,
+  saveMeetingSummary,
 } from '../controllers/booking.controller.js';
 import { verifyToken } from '../middlewares/auth.middleware.js';
 import { uploadHandoverPhotos, uploadReturnPhotos } from '../middlewares/upload.middleware.js';
@@ -13,9 +15,12 @@ import { uploadHandoverPhotos, uploadReturnPhotos } from '../middlewares/upload.
 const router = Router();
 
 router.post('/', verifyToken, createBookingController);
+router.get('/my', verifyToken, getMyBookings);
 router.get('/', verifyToken, getMyBookings);
+router.post('/scan-handover', verifyToken, scanHandoverQR);
 router.get('/:id', verifyToken, getBookingById);
 router.patch('/:id/status', verifyToken, updateBookingStatusController);
+router.patch('/:id/meeting-summary', verifyToken, saveMeetingSummary);
 router.post('/:id/handover', verifyToken, uploadHandoverPhotos, handoverInspection);
 router.post('/:id/return', verifyToken, uploadReturnPhotos, returnInspection);
 
