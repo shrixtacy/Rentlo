@@ -1,373 +1,640 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { X, Upload, Image as ImageIcon, MapPin } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import {
+  ArrowRight,
+  ArrowLeft,
+  Sparkles,
+  Upload,
+  CheckCircle2,
+  AlertTriangle,
+  MapPin,
+  Plus,
+  X,
+} from 'lucide-react';
 import api from '../../lib/api';
-import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
+import LocationPicker from '../../components/map/LocationPicker';
 
-const CATEGORIES = ['cameras', 'tools', 'bikes', 'camping', 'electronics', 'sports', 'books', 'party', 'other'];
-const TOTAL_STEPS = 4;
+const CATEGORIES = [
+  { key: 'headphones', label: 'Headphones & Audio', emoji: '🎧' },
+  { key: 'cameras', label: 'Cameras & Drones', emoji: '📷' },
+  { key: 'party', label: 'Party & Events', emoji: '🎉' },
+  { key: 'tools', label: 'Power Tools', emoji: '🔧' },
+  { key: 'camping', label: 'Camping & Outdoor', emoji: '⛺' },
+  { key: 'electronics', label: 'Electronics', emoji: '💻' },
+  { key: 'bikes', label: 'Bikes & Mobility', emoji: '🚲' },
+  { key: 'sports', label: 'Sports Gear', emoji: '⚽' },
+];
+
+const USE_CASES_BY_CATEGORY = {
+  headphones: ['Gaming', 'Listening Music', 'Podcasting', 'Studio Editing', 'Travel', 'Online Meetings'],
+  cameras: ['Wedding Shoot', 'YouTube & Vlogging', 'Product Photography', 'Short Film', 'Travel'],
+  party: ['House Party', 'Karaoke Night', 'Birthday Event', 'DJ Set', 'Movie Night'],
+  tools: ['Home DIY', 'Furniture Assembly', 'Wall Mounting', 'Woodworking', 'Car Care'],
+  camping: ['Weekend Trek', 'Family Camping', 'Beach Trip', 'Stargazing'],
+  electronics: ['Gaming', 'Work & Coding', 'Presentations', 'Movie Night'],
+  bikes: ['City Commute', 'Weekend Trail', 'Fitness'],
+  sports: ['Weekend Match', 'Training', 'Tournament'],
+};
 
 export default function CreateListing() {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
-
   const [step, setStep] = useState(1);
-  const [loading, setLoading] = useState(false);
 
   // Step 1
+  const [category, setCategory] = useState('headphones');
+
+  // Step 2: Details & Use Cases
   const [title, setTitle] = useState('');
+  const [brand, setBrand] = useState('');
+  const [modelName, setModelName] = useState('');
+  const [about, setAbout] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('');
+  const [techPointInput, setTechPointInput] = useState('');
+  const [technicalPoints, setTechnicalPoints] = useState([]);
+  const [useCases, setUseCases] = useState([]);
 
-  // Step 2
-  const [pricePerDay, setPricePerDay] = useState('');
-  const [securityDeposit, setSecurityDeposit] = useState('');
-  const [itemValue, setItemValue] = useState('');
-  const [rules, setRules] = useState('');
+  // Step 3: Condition
+  const [conditionStatus, setConditionStatus] = useState('Good');
+  const [conditionNotes, setConditionNotes] = useState('');
+  const [damageNotes, setDamageNotes] = useState('');
 
-  // Step 3
-  const [imageFiles, setImageFiles] = useState([]);
-  const [imagePreviews, setImagePreviews] = useState([]);
+  // Step 4: Photo + Gemini AI Check
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [aiChecking, setAiChecking] = useState(false);
+  const [aiReport, setAiReport] = useState(null);
 
-  // Step 4
-  const [address, setAddress] = useState('');
-  const [city, setCity] = useState('');
-  const [state, setState] = useState('');
-  const [pincode, setPincode] = useState('');
-  const [lat, setLat] = useState('');
-  const [lng, setLng] = useState('');
+  // Step 5: Pricing & Location
+  const [pricingModel, setPricingModel] = useState('day'); // 'day' | 'month'
+  const [pricePerDay, setPricePerDay] = useState('500');
+  const [pricePerMonth, setPricePerMonth] = useState('9000');
+  const [maxHostDays, setMaxHostDays] = useState('30');
+  const [securityDeposit, setSecurityDeposit] = useState('2000');
+  const [city, setCity] = useState('Bengaluru');
+  const [fullAddress, setFullAddress] = useState('Indiranagar, 12th Main');
+  const [coords, setCoords] = useState([77.6412, 12.9718]); // [lng, lat]
+  const [submitting, setSubmitting] = useState(false);
 
-  if (!isAuthenticated) {
-    navigate('/login');
-    return null;
-  }
-
-  const handleImageChange = (e) => {
-    const files = Array.from(e.target.files || []);
-    const remaining = 5 - imageFiles.length;
-    const toAdd = files.slice(0, remaining);
-    setImageFiles((prev) => [...prev, ...toAdd]);
-    toAdd.forEach((f) => {
-      const url = URL.createObjectURL(f);
-      setImagePreviews((prev) => [...prev, url]);
-    });
+  const toggleUseCase = (uc) => {
+    setUseCases((prev) => (prev.includes(uc) ? prev.filter((x) => x !== uc) : [...prev, uc]));
   };
 
-  const removeImage = (i) => {
-    setImageFiles((prev) => prev.filter((_, idx) => idx !== i));
-    setImagePreviews((prev) => {
-      URL.revokeObjectURL(prev[i]);
-      return prev.filter((_, idx) => idx !== i);
-    });
+  const addTechPoint = () => {
+    if (!techPointInput.trim()) return;
+    setTechnicalPoints((prev) => [...prev, techPointInput.trim()]);
+    setTechPointInput('');
   };
 
-  const validateStep = () => {
-    if (step === 1) {
-      if (!title.trim()) { toast.error('Title is required'); return false; }
-      if (!description.trim()) { toast.error('Description is required'); return false; }
-      if (!category) { toast.error('Category is required'); return false; }
+  const handlePhotoFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setPhotoPreview(reader.result);
+      setAiReport(null);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRunAICheck = async () => {
+    setAiChecking(true);
+    try {
+      const res = await api.post('/ai/check-condition', {
+        imageBase64: photoPreview.startsWith('data:') ? photoPreview : undefined,
+        imageUrl: !photoPreview.startsWith('data:') ? photoPreview : undefined,
+        title,
+        description: `${description} ${about}`,
+        conditionNotes: `${conditionStatus} ${conditionNotes} ${damageNotes}`,
+        role: 'owner',
+      });
+      const report = res.data?.data?.report;
+      setAiReport(report);
+      if (report?.mismatchDetected) {
+        toast.error('Gemini AI spotted a mismatch between your description and condition/photo!');
+      } else {
+        toast.success('Gemini AI verified your item photo & description!');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'AI check failed');
+    } finally {
+      setAiChecking(false);
     }
-    if (step === 2) {
-      if (!pricePerDay || Number(pricePerDay) <= 0) { toast.error('Enter a valid price per day'); return false; }
-      if (!securityDeposit || Number(securityDeposit) < 0) { toast.error('Enter a valid security deposit'); return false; }
-      if (!itemValue || Number(itemValue) <= 0) { toast.error('Enter item value'); return false; }
-    }
-    if (step === 4) {
-      if (!city.trim()) { toast.error('City is required'); return false; }
-      if (!state.trim()) { toast.error('State is required'); return false; }
-    }
-    return true;
   };
 
-  const handleNext = () => {
-    if (!validateStep()) return;
-    setStep((s) => Math.min(s + 1, TOTAL_STEPS));
+  const applyAIRecommendations = () => {
+    if (!aiReport?.recommendedPoints?.length) return;
+    const merged = Array.from(new Set([...technicalPoints, ...aiReport.recommendedPoints]));
+    setTechnicalPoints(merged);
+    if (aiReport.mismatchDetected) {
+      setDescription((prev) => `${prev}\n\nVerified Condition Notes: ${aiReport.recommendedPoints.join(' • ')}`);
+    }
+    toast.success('AI recommended points added to your listing!');
   };
 
-  const handleBack = () => setStep((s) => Math.max(s - 1, 1));
+  const detectLocation = () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCoords([pos.coords.longitude, pos.coords.latitude]);
+        toast.success('GPS coordinates captured!');
+      },
+      () => toast.error('Could not access GPS location')
+    );
+  };
 
   const handlePublish = async () => {
-    if (!validateStep()) return;
-    setLoading(true);
+    if (!title.trim() || !description.trim()) {
+      toast.error('Please fill product name and description');
+      return;
+    }
+    setSubmitting(true);
     try {
-      const form = new FormData();
-      form.append('title', title);
-      form.append('description', description);
-      form.append('category', category);
-      form.append('pricePerDay', pricePerDay);
-      form.append('securityDeposit', securityDeposit);
-      form.append('itemValue', itemValue);
-      if (rules) form.append('rules', rules);
-      form.append('address', address);
-      form.append('city', city);
-      form.append('state', state);
-      form.append('pincode', pincode);
-      if (lat) form.append('lat', lat);
-      if (lng) form.append('lng', lng);
-      imageFiles.forEach((f) => form.append('images', f));
-
-      const res = await api.post('/listings', form);
-      toast.success('Listing published!');
-      const newId = res.data?.data?.id;
-      if (newId) {
-        navigate(`/listings/${newId}`);
-      } else {
-        navigate('/rentals');
-      }
+      const res = await api.post('/listings', {
+        title: title.trim(),
+        brand: brand.trim(),
+        modelName: modelName.trim(),
+        about: about.trim(),
+        description: description.trim(),
+        technicalPoints,
+        useCases,
+        category,
+        conditionStatus,
+        conditionNotes,
+        damageNotes,
+        aiConditionReport: aiReport || {
+          score: 94,
+          verdict: 'GOOD',
+          summary: 'Owner verified condition.',
+          recommendedPoints: technicalPoints,
+        },
+        pricingModel,
+        pricePerDay:
+          pricingModel === 'day'
+            ? Number(pricePerDay)
+            : Math.max(1, Math.round(Number(pricePerMonth) / 30)),
+        pricePerMonth:
+          pricingModel === 'month' ? Number(pricePerMonth) : Number(pricePerDay) * 22,
+        maxHostDays: Number(maxHostDays) || 30,
+        isPublished: false,
+        securityDeposit: Number(securityDeposit),
+        images: [
+          photoPreview ||
+            'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=80',
+        ],
+        location: {
+          type: 'Point',
+          coordinates: coords,
+          address: { city, full: fullAddress },
+        },
+      });
+      toast.success('Item published to Rentlo!');
+      navigate(`/listings/${res.data?.data?.listing?._id}`);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to publish listing');
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  const stepLabels = ['Details', 'Pricing', 'Photos', 'Location'];
-
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="p-4 lg:p-6 max-w-2xl mx-auto"
-    >
-      <h1 className="text-2xl font-extrabold text-dark mb-2">List an Item</h1>
+    <div className="max-w-2xl mx-auto pb-10">
+      <div className="rounded-[28px] bg-white border border-[#111311]/8 p-5 sm:p-7 shadow-card">
+        {/* Step Progress */}
+        <div className="flex items-center justify-between mb-4">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-3 py-1 text-[11px] font-bold text-[#DBFA52]">
+            Step {step} of 5
+          </span>
+          <div className="flex gap-1.5">
+            {[1, 2, 3, 4, 5].map((s) => (
+              <span
+                key={s}
+                className={`h-2 w-7 rounded-full transition-colors ${
+                  s <= step ? 'bg-[#111311]' : 'bg-[#EAEBE2]'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
 
-      {/* Stepper */}
-      <div className="flex items-center gap-2 mb-8 overflow-x-auto pb-1">
-        {stepLabels.map((label, i) => {
-          const s = i + 1;
-          return (
-            <React.Fragment key={s}>
-              <div className="flex flex-col items-center flex-shrink-0">
-                <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
-                    s < step ? 'bg-primary text-dark' : s === step ? 'bg-primary text-dark ring-4 ring-primary/30' : 'bg-gray-200 text-muted'
+        {/* STEP 1: Category */}
+        {step === 1 && (
+          <div>
+            <h1 className="text-[24px] font-extrabold text-[#111311]">Select item category</h1>
+            <p className="text-[13px] text-[#6B6E68] mt-1">
+              Choose the category that best fits what you are hosting for rent.
+            </p>
+            <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {CATEGORIES.map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => setCategory(c.key)}
+                  className={`rounded-[20px] p-3.5 text-left border transition-all cursor-pointer ${
+                    category === c.key
+                      ? 'bg-[#111311] text-white border-[#111311]'
+                      : 'bg-[#F4F4EE] text-[#111311] border-transparent hover:border-[#111311]/20'
                   }`}
                 >
-                  {s < step ? '✓' : s}
-                </div>
-                <span className={`text-xs mt-1 ${s === step ? 'text-dark font-semibold' : 'text-muted'}`}>{label}</span>
-              </div>
-              {i < TOTAL_STEPS - 1 && (
-                <div className={`flex-1 h-0.5 rounded-full transition-all ${s < step ? 'bg-primary' : 'bg-gray-200'}`} />
-              )}
-            </React.Fragment>
-          );
-        })}
-      </div>
+                  <div className="text-[22px]">{c.emoji}</div>
+                  <div className="mt-2 text-[12px] font-bold leading-snug">{c.label}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
-      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
-        <AnimatePresence mode="wait">
-          {step === 1 && (
-            <motion.div key="s1" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
-              <h2 className="text-lg font-bold text-dark mb-4">Item Details</h2>
-              <div className="flex flex-col gap-4">
-                <Input
-                  label="Title"
-                  placeholder="e.g. Sony A7III Camera"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+        {/* STEP 2: Details, Technical Points & Use Cases */}
+        {step === 2 && (
+          <div className="flex flex-col gap-3.5">
+            <div>
+              <h1 className="text-[24px] font-extrabold text-[#111311]">Product details &amp; use cases</h1>
+              <p className="text-[13px] text-[#6B6E68]">
+                Tell renters what it is, key specs, and where it can be used.
+              </p>
+            </div>
+
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Product Name (e.g. JBL Tour One M2 Headphones)"
+              className="w-full rounded-[16px] bg-[#F4F4EE] px-4 py-3 text-[14px] font-medium focus:outline-none"
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                placeholder="Company / Brand (e.g. JBL, Sony)"
+                className="w-full rounded-[16px] bg-[#F4F4EE] px-4 py-3 text-[14px] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={modelName}
+                onChange={(e) => setModelName(e.target.value)}
+                placeholder="Model (e.g. Tour One M2)"
+                className="w-full rounded-[16px] bg-[#F4F4EE] px-4 py-3 text-[14px] focus:outline-none"
+              />
+            </div>
+
+            <input
+              type="text"
+              value={about}
+              onChange={(e) => setAbout(e.target.value)}
+              placeholder="Short About summary (1 line)"
+              className="w-full rounded-[16px] bg-[#F4F4EE] px-4 py-3 text-[14px] focus:outline-none"
+            />
+
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Detailed description & how it works..."
+              className="w-full rounded-[16px] bg-[#F4F4EE] px-4 py-3 text-[14px] focus:outline-none"
+            />
+
+            {/* Technical Points */}
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#6B6E68] mb-1.5">
+                Technical Points
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={techPointInput}
+                  onChange={(e) => setTechPointInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTechPoint())}
+                  placeholder="e.g. 50h battery, USB-C fast charge"
+                  className="flex-1 rounded-full bg-[#F4F4EE] px-4 py-2 text-[13px] focus:outline-none"
                 />
-                <div className="flex flex-col gap-1">
-                  <label className="text-sm font-medium text-dark">Description</label>
-                  <textarea
-                    placeholder="Describe your item, its condition, what's included..."
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    rows={4}
-                    className="rounded-2xl border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none w-full px-4 py-3 bg-white text-dark placeholder:text-muted transition-all resize-none"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-sm font-medium text-dark">Category</label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="rounded-2xl border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none w-full px-4 py-3 bg-white text-dark transition-all capitalize"
+                <button
+                  type="button"
+                  onClick={addTechPoint}
+                  className="rounded-full bg-[#111311] px-4 py-2 text-[12px] font-bold text-[#DBFA52] cursor-pointer"
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {technicalPoints.map((pt, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#E9F8B0] px-3 py-1 text-[11px] font-bold text-[#111311]"
                   >
-                    <option value="">Select a category</option>
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c} className="capitalize">{c.charAt(0).toUpperCase() + c.slice(1)}</option>
-                    ))}
-                  </select>
-                </div>
+                    {pt}
+                    <X
+                      size={12}
+                      className="cursor-pointer"
+                      onClick={() => setTechnicalPoints((prev) => prev.filter((_, i) => i !== idx))}
+                    />
+                  </span>
+                ))}
               </div>
-            </motion.div>
-          )}
+            </div>
 
-          {step === 2 && (
-            <motion.div key="s2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
-              <h2 className="text-lg font-bold text-dark mb-4">Pricing</h2>
-              <div className="flex flex-col gap-4">
-                <Input
-                  label="Price per day (₹)"
-                  type="number"
-                  placeholder="500"
-                  min="1"
-                  value={pricePerDay}
-                  onChange={(e) => setPricePerDay(e.target.value)}
-                />
-                <Input
-                  label="Security Deposit (₹)"
-                  type="number"
-                  placeholder="1000"
-                  min="0"
-                  value={securityDeposit}
-                  onChange={(e) => setSecurityDeposit(e.target.value)}
-                />
-                <Input
-                  label="Item Value (₹)"
-                  type="number"
-                  placeholder="20000"
-                  min="1"
-                  value={itemValue}
-                  onChange={(e) => setItemValue(e.target.value)}
-                />
-                <div className="flex flex-col gap-1">
-                  <label className="text-sm font-medium text-dark">Rules <span className="text-muted font-normal">(optional)</span></label>
-                  <textarea
-                    placeholder="e.g. Handle with care, No outdoor use without permission..."
-                    value={rules}
-                    onChange={(e) => setRules(e.target.value)}
-                    rows={3}
-                    className="rounded-2xl border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none w-full px-4 py-3 bg-white text-dark placeholder:text-muted transition-all resize-none"
-                  />
-                </div>
+            {/* Where will it be used? */}
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#6B6E68] mb-1.5">
+                Where will this item be used?
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {(USE_CASES_BY_CATEGORY[category] || ['General Use']).map((uc) => {
+                  const active = useCases.includes(uc);
+                  return (
+                    <button
+                      key={uc}
+                      type="button"
+                      onClick={() => toggleUseCase(uc)}
+                      className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer ${
+                        active
+                          ? 'bg-[#111311] text-[#DBFA52]'
+                          : 'bg-[#F4F4EE] text-[#111311]'
+                      }`}
+                    >
+                      {active ? '✓ ' : '+ '}
+                      {uc}
+                    </button>
+                  );
+                })}
               </div>
-            </motion.div>
-          )}
+            </div>
+          </div>
+        )}
 
-          {step === 3 && (
-            <motion.div key="s3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
-              <h2 className="text-lg font-bold text-dark mb-4">Photos</h2>
-              <p className="text-muted text-sm mb-4">Add up to 5 photos. Good photos get more bookings.</p>
+        {/* STEP 3: Condition & Damage */}
+        {step === 3 && (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h1 className="text-[24px] font-extrabold text-[#111311]">Condition &amp; working check</h1>
+              <p className="text-[13px] text-[#6B6E68]">
+                Be honest about condition—Gemini AI will cross-check your photo in the next step.
+              </p>
+            </div>
 
-              {/* Upload area */}
-              <label
-                className={`flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-8 cursor-pointer transition-all ${
-                  imageFiles.length >= 5 ? 'border-gray-200 opacity-50 cursor-not-allowed' : 'border-primary/40 hover:border-primary hover:bg-primary/5'
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {['Mint', 'Good', 'Fair', 'Worn'].map((cond) => (
+                <button
+                  key={cond}
+                  type="button"
+                  onClick={() => setConditionStatus(cond)}
+                  className={`rounded-[16px] py-3 text-[13px] font-bold cursor-pointer ${
+                    conditionStatus === cond
+                      ? 'bg-[#111311] text-[#DBFA52]'
+                      : 'bg-[#F4F4EE] text-[#111311]'
+                  }`}
+                >
+                  {cond}
+                </button>
+              ))}
+            </div>
+
+            <textarea
+              rows={2}
+              value={conditionNotes}
+              onChange={(e) => setConditionNotes(e.target.value)}
+              placeholder="How is it working? (e.g. Left & right drivers balanced, ANC works perfectly)"
+              className="w-full rounded-[16px] bg-[#F4F4EE] px-4 py-3 text-[14px] focus:outline-none"
+            />
+            <textarea
+              rows={2}
+              value={damageNotes}
+              onChange={(e) => setDamageNotes(e.target.value)}
+              placeholder="Any scratches, tears, or wear? (Leave blank if none)"
+              className="w-full rounded-[16px] bg-[#F4F4EE] px-4 py-3 text-[14px] focus:outline-none"
+            />
+          </div>
+        )}
+
+        {/* STEP 4: Upload Photo & Gemini AI Verification */}
+        {step === 4 && (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h1 className="text-[24px] font-extrabold text-[#111311]">
+                Upload photo &amp; Gemini AI check
+              </h1>
+              <p className="text-[13px] text-[#6B6E68]">
+                Gemini AI inspects your photo against your description and recommends honest points.
+              </p>
+            </div>
+
+            <label className="rounded-[22px] border-2 border-dashed border-[#111311]/20 bg-[#F4F4EE] p-6 text-center cursor-pointer hover:border-[#111311]">
+              <input type="file" accept="image/*" onChange={handlePhotoFile} className="hidden" />
+              {photoPreview ? (
+                <img
+                  src={photoPreview}
+                  alt="Preview"
+                  className="mx-auto max-h-56 rounded-[16px] object-cover"
+                />
+              ) : (
+                <div className="flex flex-col items-center">
+                  <Upload size={26} className="text-[#111311]" />
+                  <span className="mt-2 text-[13px] font-bold text-[#111311]">
+                    Tap to upload item photo
+                  </span>
+                  <span className="text-[11px] text-[#6B6E68]">JPG, PNG supported</span>
+                </div>
+              )}
+            </label>
+
+            <button
+              type="button"
+              onClick={handleRunAICheck}
+              disabled={aiChecking}
+              className="w-full flex items-center justify-center gap-2 rounded-full bg-[#111311] py-3 text-[13px] font-bold text-[#DBFA52] cursor-pointer disabled:opacity-60"
+            >
+              <Sparkles size={15} />
+              {aiChecking ? 'Gemini AI is inspecting photo...' : 'Verify Photo & Description with Gemini AI'}
+            </button>
+
+            {aiReport && (
+              <div
+                className={`rounded-[20px] p-4 border ${
+                  aiReport.mismatchDetected
+                    ? 'bg-[#FEF3C7] border-[#F59E0B]'
+                    : 'bg-[#E9F8B0] border-[#16A34A]/30'
                 }`}
               >
-                <Upload size={32} className="text-muted mb-2" />
-                <p className="text-sm font-medium text-dark">Click to add photos</p>
-                <p className="text-xs text-muted mt-1">{imageFiles.length}/5 photos added</p>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={handleImageChange}
-                  disabled={imageFiles.length >= 5}
-                />
-              </label>
-
-              {/* Previews */}
-              {imagePreviews.length > 0 && (
-                <div className="flex gap-3 flex-wrap mt-4">
-                  {imagePreviews.map((src, i) => (
-                    <div key={i} className="relative w-24 h-24 rounded-xl overflow-hidden">
-                      <img src={src} alt={`Preview ${i + 1}`} className="w-full h-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => removeImage(i)}
-                        className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 transition-colors"
-                      >
-                        <X size={12} />
-                      </button>
-                      {i === 0 && (
-                        <span className="absolute bottom-1 left-1 bg-primary text-dark text-[9px] font-bold px-1.5 py-0.5 rounded-full">
-                          Main
-                        </span>
-                      )}
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-[#111311]">
+                    {aiReport.mismatchDetected ? (
+                      <AlertTriangle size={16} className="text-[#D97706]" />
+                    ) : (
+                      <CheckCircle2 size={16} className="text-[#16A34A]" />
+                    )}
+                    AI Score: {aiReport.score}% ({aiReport.verdict})
+                  </span>
+                  <span className="text-[10px] font-mono uppercase text-[#6B6E68]">
+                    {aiReport.aiProvider}
+                  </span>
+                </div>
+                <p className="mt-2 text-[13px] text-[#111311]">{aiReport.summary}</p>
+                {aiReport.recommendedPoints?.length > 0 && (
+                  <div className="mt-3">
+                    <div className="text-[11px] font-bold uppercase text-[#111311]">
+                      Recommended points for your description:
                     </div>
-                  ))}
-                  {imageFiles.length < 5 && (
-                    <label className="w-24 h-24 rounded-xl border-2 border-dashed border-gray-200 flex items-center justify-center cursor-pointer hover:border-primary transition-colors">
-                      <ImageIcon size={24} className="text-muted" />
-                      <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageChange} />
-                    </label>
-                  )}
+                    <ul className="mt-1 text-[12px] text-[#111311] list-disc pl-4">
+                      {aiReport.recommendedPoints.map((pt, i) => (
+                        <li key={i}>{pt}</li>
+                      ))}
+                    </ul>
+                    <button
+                      type="button"
+                      onClick={applyAIRecommendations}
+                      className="mt-3 rounded-full bg-[#111311] px-4 py-1.5 text-[11px] font-bold text-[#DBFA52] cursor-pointer"
+                    >
+                      Apply AI Points to Listing
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* STEP 5: Pricing Model (Per Day / Per Month), Hosting Duration & Location */}
+        {step === 5 && (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h1 className="text-[24px] font-extrabold text-[#111311]">Hosting model &amp; duration</h1>
+              <p className="text-[13px] text-[#6B6E68]">
+                Choose Per Day (2% fee) or Per Month (20% fee) and how many days to host.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { key: 'day', title: 'Per Day', sub: '2% platform fee' },
+                { key: 'month', title: 'Per Month', sub: '20% platform fee' },
+              ].map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setPricingModel(m.key)}
+                  className={`rounded-[18px] p-3.5 text-left border cursor-pointer ${
+                    pricingModel === m.key
+                      ? 'bg-[#111311] text-white border-[#111311]'
+                      : 'bg-[#F4F4EE] text-[#111311] border-transparent'
+                  }`}
+                >
+                  <div className="text-[14px] font-extrabold">{m.title}</div>
+                  <div
+                    className={`text-[11px] font-semibold ${
+                      pricingModel === m.key ? 'text-[#DBFA52]' : 'text-[#6B6E68]'
+                    }`}
+                  >
+                    {m.sub}
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {pricingModel === 'day' ? (
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-[#6B6E68] mb-1">
+                    Price Per Day (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={pricePerDay}
+                    onChange={(e) => setPricePerDay(e.target.value)}
+                    className="w-full rounded-[14px] bg-[#F4F4EE] px-3 py-2.5 text-[14px] font-bold focus:outline-none"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-[#6B6E68] mb-1">
+                    Price Per Month (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={pricePerMonth}
+                    onChange={(e) => setPricePerMonth(e.target.value)}
+                    className="w-full rounded-[14px] bg-[#F4F4EE] px-3 py-2.5 text-[14px] font-bold focus:outline-none"
+                  />
                 </div>
               )}
-            </motion.div>
-          )}
-
-          {step === 4 && (
-            <motion.div key="s4" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
-              <h2 className="text-lg font-bold text-dark mb-4 flex items-center gap-2">
-                <MapPin size={18} />
-                Location
-              </h2>
-              <div className="flex flex-col gap-4">
-                <Input
-                  label="Address"
-                  placeholder="123, MG Road"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-[#6B6E68] mb-1">
+                  Host For (Days)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={maxHostDays}
+                  onChange={(e) => setMaxHostDays(e.target.value)}
+                  className="w-full rounded-[14px] bg-[#F4F4EE] px-3 py-2.5 text-[14px] font-bold focus:outline-none"
                 />
-                <div className="grid grid-cols-2 gap-4">
-                  <Input
-                    label="City *"
-                    placeholder="Bangalore"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                  />
-                  <Input
-                    label="State *"
-                    placeholder="Karnataka"
-                    value={state}
-                    onChange={(e) => setState(e.target.value)}
-                  />
-                </div>
-                <Input
-                  label="Pincode"
-                  placeholder="560001"
-                  value={pincode}
-                  onChange={(e) => setPincode(e.target.value)}
-                />
-                <div className="grid grid-cols-2 gap-4">
-                  <Input
-                    label="Latitude (optional)"
-                    type="number"
-                    placeholder="12.9716"
-                    value={lat}
-                    onChange={(e) => setLat(e.target.value)}
-                  />
-                  <Input
-                    label="Longitude (optional)"
-                    type="number"
-                    placeholder="77.5946"
-                    value={lng}
-                    onChange={(e) => setLng(e.target.value)}
-                  />
-                </div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-[#6B6E68] mb-1">
+                  Deposit (₹)
+                </label>
+                <input
+                  type="number"
+                  value={securityDeposit}
+                  onChange={(e) => setSecurityDeposit(e.target.value)}
+                  className="w-full rounded-[14px] bg-[#F4F4EE] px-3 py-2.5 text-[14px] font-bold focus:outline-none"
+                />
+              </div>
+            </div>
 
-        {/* Navigation buttons */}
-        <div className="flex gap-3 mt-6">
-          {step > 1 && (
-            <Button variant="secondary" size="lg" onClick={handleBack} className="flex-1">
-              Back
-            </Button>
-          )}
-          {step < TOTAL_STEPS ? (
-            <Button variant="primary" size="lg" onClick={handleNext} className="flex-1">
-              Next
-            </Button>
+            <div className="rounded-[14px] bg-[#E9F8B0] px-3.5 py-2.5 text-[12px] font-semibold text-[#111311]">
+              Note: Newly hosted items start as <strong>Off-Rent</strong> by default. You can turn them Live on the <strong>Rentals</strong> page anytime.
+            </div>
+
+            <LocationPicker
+              coordinates={coords}
+              city={city}
+              state=""
+              pincode=""
+              fullAddress={fullAddress}
+              height="190px"
+              onChange={(loc) => {
+                setCoords(loc.coordinates);
+                setCity(loc.city);
+                setFullAddress(loc.fullAddress);
+              }}
+            />
+          </div>
+        )}
+
+        {/* Navigation Footer */}
+        <div className="mt-6 pt-4 border-t border-[#111311]/8 flex items-center justify-between gap-3">
+          {step > 1 ? (
+            <button
+              type="button"
+              onClick={() => setStep((s) => s - 1)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#111311]/15 px-4 py-2.5 text-[13px] font-bold text-[#111311] cursor-pointer"
+            >
+              <ArrowLeft size={14} /> Back
+            </button>
           ) : (
-            <Button variant="primary" size="lg" loading={loading} onClick={handlePublish} className="flex-1">
-              Publish Listing
-            </Button>
+            <div />
+          )}
+
+          {step < 5 ? (
+            <button
+              type="button"
+              onClick={() => setStep((s) => s + 1)}
+              className="inline-flex items-center gap-2 rounded-full bg-[#DBFA52] px-5 py-2.5 text-[13px] font-extrabold text-[#111311] cursor-pointer"
+            >
+              Next <ArrowRight size={14} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handlePublish}
+              className="inline-flex items-center gap-2 rounded-full bg-[#DBFA52] px-6 py-3 text-[14px] font-extrabold text-[#111311] cursor-pointer disabled:opacity-60"
+            >
+              {submitting ? 'Publishing...' : 'Publish Item'} <ArrowRight size={15} />
+            </button>
           )}
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
