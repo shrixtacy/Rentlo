@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useReducer, useEffect } from 'react';
 import api from '../lib/api';
+import { clearCached } from '../lib/swrCache';
 
 const AuthContext = createContext(null);
 
@@ -64,15 +65,39 @@ export function AuthProvider({ children }) {
       });
   }, []);
 
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === 'rentlo_token' || e.key === 'rentlo_user') {
+        clearCached();
+        const nextToken = localStorage.getItem('rentlo_token');
+        const nextUserRaw = localStorage.getItem('rentlo_user');
+        if (!nextToken || !nextUserRaw) {
+          dispatch({ type: 'LOGOUT' });
+          return;
+        }
+        try {
+          dispatch({ type: 'LOGIN', payload: { token: nextToken, user: JSON.parse(nextUserRaw) } });
+        } catch {
+          dispatch({ type: 'LOGOUT' });
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const login = (user, token) => {
+    clearCached();
     localStorage.setItem('rentlo_token', token);
     localStorage.setItem('rentlo_user', JSON.stringify(user));
     dispatch({ type: 'LOGIN', payload: { user, token } });
   };
 
   const logout = () => {
+    clearCached();
     localStorage.removeItem('rentlo_token');
     localStorage.removeItem('rentlo_user');
+    localStorage.removeItem('rentlo_last_route');
     dispatch({ type: 'LOGOUT' });
   };
 
