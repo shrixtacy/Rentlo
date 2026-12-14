@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@source "../components/originkit";
+@import "./tokens.css";
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: #0f3d1e var(--bg-app);
+}
+
+[data-theme="dark"] {
+  scrollbar-color: #d6f26b var(--bg-app);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-app);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #0f3d1e;
+  border-radius: 9999px;
+  border: 2px solid var(--bg-app);
+  transition: background-color 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #235c35;
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #d6f26b;
+  border: 2px solid var(--bg-app);
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: #e0f78a;
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--ink);
+  font-family: 'Cabinet Grotesk', var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "tnum";
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Cabinet Grotesk', var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+code, pre, .font-mono {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee {
+    animation: none;
+  }
+}
