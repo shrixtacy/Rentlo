@@ -45,7 +45,11 @@ app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Health Check API
+// Root & Health Check API
+app.get('/', (req, res) => {
+  res.status(200).json({ status: 'ok', message: 'Rentlo API server is live', health: '/api/health' });
+});
+
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'Rentlo API server is healthy' });
 });
