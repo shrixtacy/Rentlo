@@ -116,11 +116,13 @@ export const sendOTPEmail = async (email) => {
   const hashedOtp = await hashOTP(otp);
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-  await Otp.findOneAndUpdate(
-    { email: normalizedEmail, purpose: 'LOGIN' },
-    { email: normalizedEmail, otp: hashedOtp, purpose: 'LOGIN', expiresAt },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
+  await Otp.deleteMany({ email: normalizedEmail, purpose: 'LOGIN' });
+  await Otp.create({
+    email: normalizedEmail,
+    otp: hashedOtp,
+    purpose: 'LOGIN',
+    expiresAt,
+  });
 
   const html = buildOtpEmailHtml({ otp });
   await sendEmail(normalizedEmail, 'Your Rentlo Sign-In Code', html);
@@ -136,11 +138,12 @@ export const verifyOTPAndLogin = async (email, otp) => {
     throw err;
   }
 
+  const cleanOtp = String(otp || '').trim();
   const otpDoc = await Otp.findOne({
     email: normalizedEmail,
     purpose: 'LOGIN',
     expiresAt: { $gt: new Date() },
-  });
+  }).sort({ _id: -1 });
 
   if (!otpDoc) {
     const err = new Error('OTP expired or not found');
@@ -148,7 +151,7 @@ export const verifyOTPAndLogin = async (email, otp) => {
     throw err;
   }
 
-  const valid = await verifyOTP(otp, otpDoc.otp);
+  const valid = await verifyOTP(cleanOtp, otpDoc.otp);
   if (!valid) {
     const err = new Error('Invalid OTP');
     err.statusCode = 401;

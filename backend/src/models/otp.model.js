@@ -10,11 +10,4 @@ const otpSchema = new mongoose.Schema({
 
 otpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-otpSchema.pre('save', async function (next) {
-  if (this.isModified('otp')) {
-    this.otp = await bcrypt.hash(this.otp, 10);
-  }
-  next();
-});
-
 export default mongoose.model('Otp', otpSchema);

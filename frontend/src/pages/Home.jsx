@@ -70,8 +70,13 @@ export default function Home() {
     [bookings]
   );
 
+  const otherListings = useMemo(() => {
+    if (!user?._id) return listings;
+    return listings.filter((item) => (item.owner?._id || item.owner) !== user._id);
+  }, [listings, user?._id]);
+
   const filteredListings = useMemo(() => {
-    return listings.filter((item) => {
+    return otherListings.filter((item) => {
       if (activeFilter !== 'all' && item.category !== activeFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -83,7 +88,7 @@ export default function Home() {
       }
       return true;
     });
-  }, [listings, activeFilter, searchQuery]);
+  }, [otherListings, activeFilter, searchQuery]);
 
   const quickActions = [
     {
@@ -260,7 +265,7 @@ export default function Home() {
 
       {/* 6. Live Rentals & Hotspots Map */}
       <div data-tour="live-map">
-        <NearbyRentalsMap listings={listings} hotspots={hotspots} />
+        <NearbyRentalsMap listings={otherListings} hotspots={hotspots} />
       </div>
 
       {/* 7. All Gear Nearby Grid */}

@@ -15,11 +15,13 @@ import {
   Upload,
 } from 'lucide-react';
 import api from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 import VideoCallModal from '../../components/chat/VideoCallModal';
 
 export default function ListingDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -120,17 +122,33 @@ export default function ListingDetail() {
     }
   };
 
+  const isOwner = Boolean(
+    user?._id && listing && (listing.owner?._id === user._id || listing.owner === user._id)
+  );
+
   const handleChatWithOwner = async () => {
+    if (!listing?.owner?._id) {
+      toast.error('Owner details are unavailable for this listing.');
+      return;
+    }
+    if (isOwner) {
+      toast('This is your own hosted item.');
+      return;
+    }
     try {
       const res = await api.post('/chat/conversations', {
-        otherUserId: listing.owner?._id,
+        otherUserId: listing.owner._id,
         listingId: listing._id,
       });
       const convId = res.data?.data?.conversation?._id;
       navigate(`/messages?conv=${convId}`);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Please sign in to chat with owner');
-      navigate('/login');
+      if (err.response?.status === 401) {
+        toast.error('Please sign in to chat with owner');
+        navigate('/login');
+      } else {
+        toast.error(err.response?.data?.message || err.message || 'Could not start chat');
+      }
     }
   };
 
@@ -448,26 +466,46 @@ export default function ListingDetail() {
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={bookingLoading}
-            onClick={handleBookAndPayRazorpay}
-            className="mt-5 w-full flex items-center justify-between rounded-full bg-[#DBFA52] px-5 py-3 text-[14px] font-bold text-[#111311] shadow-sm hover:brightness-95 cursor-pointer disabled:opacity-60"
-          >
-            <span>{bookingLoading ? 'Processing...' : `Pay ₹${totalAmount} via Razorpay`}</span>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#111311] text-white">
-              <ArrowRight size={15} />
-            </span>
-          </button>
+          {isOwner ? (
+            <div className="mt-5 rounded-[20px] bg-[#EAEBE2] p-4 text-center">
+              <p className="text-[13px] font-extrabold text-[#111311]">
+                This is your hosted item
+              </p>
+              <p className="mt-1 text-[11px] text-[#6B6E68]">
+                Manage availability, toggle Off-Rent/Live, or view bookings on your Rentals page.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/rentals')}
+                className="mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#111311] py-2.5 text-[12px] font-bold text-[#DBFA52] cursor-pointer"
+              >
+                Manage in Rentals <ArrowRight size={13} />
+              </button>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={bookingLoading}
+                onClick={handleBookAndPayRazorpay}
+                className="mt-5 w-full flex items-center justify-between rounded-full bg-[#DBFA52] px-5 py-3 text-[14px] font-bold text-[#111311] shadow-sm hover:brightness-95 cursor-pointer disabled:opacity-60"
+              >
+                <span>{bookingLoading ? 'Processing...' : `Pay ₹${totalAmount} via Razorpay`}</span>
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#111311] text-white">
+                  <ArrowRight size={15} />
+                </span>
+              </button>
 
-          <button
-            type="button"
-            disabled={bookingLoading}
-            onClick={handlePayWithVault}
-            className="mt-2.5 w-full rounded-full bg-[#111311] py-2.5 text-[12px] font-bold text-[#DBFA52] cursor-pointer hover:brightness-110 disabled:opacity-60"
-          >
-            Or Pay from Rentlo Vault
-          </button>
+              <button
+                type="button"
+                disabled={bookingLoading}
+                onClick={handlePayWithVault}
+                className="mt-2.5 w-full rounded-full bg-[#111311] py-2.5 text-[12px] font-bold text-[#DBFA52] cursor-pointer hover:brightness-110 disabled:opacity-60"
+              >
+                Or Pay from Rentlo Vault
+              </button>
+            </>
+          )}
         </div>
       </div>
 

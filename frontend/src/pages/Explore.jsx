@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Sparkles, ShieldCheck, MapPin, Star } from 'lucide-react';
 import api from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import AskRentloAIModal from '../components/ai/AskRentloAIModal';
 import { CardGridSkeleton } from '../components/ui/Skeleton';
 
@@ -17,6 +18,7 @@ const CATEGORIES = [
 
 export default function Explore() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -32,7 +34,10 @@ export default function Explore() {
         if (category) params.set('category', category);
         if (query.trim()) params.set('q', query.trim());
         const res = await api.get(`/listings?${params.toString()}`);
-        setListings(res.data?.data?.listings || []);
+        const all = res.data?.data?.listings || [];
+        setListings(
+          user?._id ? all.filter((item) => (item.owner?._id || item.owner) !== user._id) : all
+        );
       } finally {
         setLoading(false);
       }
