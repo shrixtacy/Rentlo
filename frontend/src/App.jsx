@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
 import Layout from './components/layout/Layout';
@@ -32,6 +32,52 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
+function RoutePersistence({ isAuthenticated }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Restore last active route if OS evicted & reloaded the PWA after app-switching
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const isFreshBoot = !sessionStorage.getItem('rentlo_session_active');
+    sessionStorage.setItem('rentlo_session_active', '1');
+    if (isFreshBoot && location.pathname === '/') {
+      const last = localStorage.getItem('rentlo_last_route');
+      if (last && last !== '/' && !last.startsWith('/login') && !last.startsWith('/register')) {
+        navigate(last, { replace: true });
+      }
+    }
+  }, [isAuthenticated]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Persist current route + scroll position across app switches
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const fullPath = `${location.pathname}${location.search}`;
+    if (!fullPath.startsWith('/login') && !fullPath.startsWith('/register')) {
+      localStorage.setItem('rentlo_last_route', fullPath);
+    }
+
+    const scrollKey = `rentlo_scroll:${fullPath}`;
+    const savedY = Number(sessionStorage.getItem(scrollKey) || 0);
+    if (savedY > 0) {
+      requestAnimationFrame(() => window.scrollTo(0, savedY));
+    }
+
+    const saveScroll = () => {
+      sessionStorage.setItem(scrollKey, String(window.scrollY || 0));
+    };
+    window.addEventListener('pagehide', saveScroll);
+    document.addEventListener('visibilitychange', saveScroll);
+    return () => {
+      saveScroll();
+      window.removeEventListener('pagehide', saveScroll);
+      document.removeEventListener('visibilitychange', saveScroll);
+    };
+  }, [isAuthenticated, location.pathname, location.search]);
+
+  return null;
+}
+
 function AppRoutes() {
   const { isAuthenticated, isLoading } = useAuth();
 
@@ -44,7 +90,9 @@ function AppRoutes() {
   }
 
   return (
-    <Routes>
+    <>
+      <RoutePersistence isAuthenticated={isAuthenticated} />
+      <Routes>
       <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <Login />} />
       <Route path="/register" element={isAuthenticated ? <Navigate to="/" replace /> : <Register />} />
 
@@ -105,6 +153,7 @@ function AppRoutes() {
         }
       />
     </Routes>
+    </>
   );
 }
 

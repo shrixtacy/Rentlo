@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -11,9 +11,21 @@ import {
   MapPin,
   Plus,
   X,
+  RotateCcw,
 } from 'lucide-react';
 import api from '../../lib/api';
 import LocationPicker from '../../components/map/LocationPicker';
+
+const DRAFT_KEY = 'rentlo_host_item_draft';
+
+function loadDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
 
 const CATEGORIES = [
   { key: 'headphones', label: 'Headphones & Audio', emoji: '🎧' },
@@ -39,41 +51,127 @@ const USE_CASES_BY_CATEGORY = {
 
 export default function CreateListing() {
   const navigate = useNavigate();
-  const [step, setStep] = useState(1);
+  const initial = loadDraft();
+  const [step, setStep] = useState(initial.step || 1);
 
   // Step 1
-  const [category, setCategory] = useState('headphones');
+  const [category, setCategory] = useState(initial.category || 'headphones');
 
   // Step 2: Details & Use Cases
-  const [title, setTitle] = useState('');
-  const [brand, setBrand] = useState('');
-  const [modelName, setModelName] = useState('');
-  const [about, setAbout] = useState('');
-  const [description, setDescription] = useState('');
+  const [title, setTitle] = useState(initial.title || '');
+  const [brand, setBrand] = useState(initial.brand || '');
+  const [modelName, setModelName] = useState(initial.modelName || '');
+  const [about, setAbout] = useState(initial.about || '');
+  const [description, setDescription] = useState(initial.description || '');
   const [techPointInput, setTechPointInput] = useState('');
-  const [technicalPoints, setTechnicalPoints] = useState([]);
-  const [useCases, setUseCases] = useState([]);
+  const [technicalPoints, setTechnicalPoints] = useState(initial.technicalPoints || []);
+  const [useCases, setUseCases] = useState(initial.useCases || []);
 
   // Step 3: Condition
-  const [conditionStatus, setConditionStatus] = useState('Good');
-  const [conditionNotes, setConditionNotes] = useState('');
-  const [damageNotes, setDamageNotes] = useState('');
+  const [conditionStatus, setConditionStatus] = useState(initial.conditionStatus || 'Good');
+  const [conditionNotes, setConditionNotes] = useState(initial.conditionNotes || '');
+  const [damageNotes, setDamageNotes] = useState(initial.damageNotes || '');
 
   // Step 4: Photo + Gemini AI Check
-  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoPreview, setPhotoPreview] = useState(initial.photoPreview || '');
   const [aiChecking, setAiChecking] = useState(false);
-  const [aiReport, setAiReport] = useState(null);
+  const [aiReport, setAiReport] = useState(initial.aiReport || null);
 
   // Step 5: Pricing & Location
-  const [pricingModel, setPricingModel] = useState('day'); // 'day' | 'month'
-  const [pricePerDay, setPricePerDay] = useState('500');
-  const [pricePerMonth, setPricePerMonth] = useState('9000');
-  const [maxHostDays, setMaxHostDays] = useState('30');
-  const [securityDeposit, setSecurityDeposit] = useState('2000');
-  const [city, setCity] = useState('Bengaluru');
-  const [fullAddress, setFullAddress] = useState('Indiranagar, 12th Main');
-  const [coords, setCoords] = useState([77.6412, 12.9718]); // [lng, lat]
+  const [pricingModel, setPricingModel] = useState(initial.pricingModel || 'day'); // 'day' | 'month'
+  const [pricePerDay, setPricePerDay] = useState(initial.pricePerDay || '500');
+  const [pricePerMonth, setPricePerMonth] = useState(initial.pricePerMonth || '9000');
+  const [maxHostDays, setMaxHostDays] = useState(initial.maxHostDays || '30');
+  const [securityDeposit, setSecurityDeposit] = useState(initial.securityDeposit || '2000');
+  const [city, setCity] = useState(initial.city || 'Bengaluru');
+  const [fullAddress, setFullAddress] = useState(initial.fullAddress || 'Indiranagar, 12th Main');
+  const [coords, setCoords] = useState(initial.coords || [77.6412, 12.9718]); // [lng, lat]
   const [submitting, setSubmitting] = useState(false);
+  const [hasDraft, setHasDraft] = useState(() => Boolean(localStorage.getItem(DRAFT_KEY)));
+
+  const persistDraft = useCallback(() => {
+    const payload = {
+      step,
+      category,
+      title,
+      brand,
+      modelName,
+      about,
+      description,
+      technicalPoints,
+      useCases,
+      conditionStatus,
+      conditionNotes,
+      damageNotes,
+      photoPreview: photoPreview && photoPreview.length < 1_500_000 ? photoPreview : '',
+      aiReport,
+      pricingModel,
+      pricePerDay,
+      pricePerMonth,
+      maxHostDays,
+      securityDeposit,
+      city,
+      fullAddress,
+      coords,
+      updatedAt: Date.now(),
+    };
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+      setHasDraft(true);
+    } catch {
+      // Retry without photoPreview if localStorage quota is tight
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...payload, photoPreview: '' }));
+        setHasDraft(true);
+      } catch {
+        // Ignore storage errors in private mode
+      }
+    }
+  }, [
+    step, category, title, brand, modelName, about, description, technicalPoints,
+    useCases, conditionStatus, conditionNotes, damageNotes, photoPreview, aiReport,
+    pricingModel, pricePerDay, pricePerMonth, maxHostDays, securityDeposit, city,
+    fullAddress, coords,
+  ]);
+
+  useEffect(() => {
+    persistDraft();
+  }, [persistDraft]);
+
+  useEffect(() => {
+    const flush = () => persistDraft();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', flush);
+    };
+  }, [persistDraft]);
+
+  const clearDraft = () => {
+    localStorage.removeItem(DRAFT_KEY);
+    setHasDraft(false);
+    setStep(1);
+    setCategory('headphones');
+    setTitle('');
+    setBrand('');
+    setModelName('');
+    setAbout('');
+    setDescription('');
+    setTechnicalPoints([]);
+    setUseCases([]);
+    setConditionStatus('Good');
+    setConditionNotes('');
+    setDamageNotes('');
+    setPhotoPreview('');
+    setAiReport(null);
+    setPricingModel('day');
+    setPricePerDay('500');
+    setPricePerMonth('9000');
+    setMaxHostDays('30');
+    setSecurityDeposit('2000');
+    toast.success('Draft cleared');
+  };
 
   const toggleUseCase = (uc) => {
     setUseCases((prev) => (prev.includes(uc) ? prev.filter((x) => x !== uc) : [...prev, uc]));
@@ -187,6 +285,7 @@ export default function CreateListing() {
           address: { city, full: fullAddress },
         },
       });
+      localStorage.removeItem(DRAFT_KEY);
       toast.success('Item published to Rentlo!');
       navigate(`/listings/${res.data?.data?.listing?._id}`);
     } catch (err) {
@@ -200,19 +299,38 @@ export default function CreateListing() {
     <div className="max-w-2xl mx-auto pb-10">
       <div className="rounded-[28px] bg-white border border-[#111311]/8 p-5 sm:p-7 shadow-card">
         {/* Step Progress */}
-        <div className="flex items-center justify-between mb-4">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-3 py-1 text-[11px] font-bold text-[#DBFA52]">
-            Step {step} of 5
-          </span>
-          <div className="flex gap-1.5">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <span
-                key={s}
-                className={`h-2 w-7 rounded-full transition-colors ${
-                  s <= step ? 'bg-[#111311]' : 'bg-[#EAEBE2]'
-                }`}
-              />
-            ))}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-3 py-1 text-[11px] font-bold text-[#DBFA52]">
+              Step {step} of 5
+            </span>
+            {hasDraft && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#EAEBE2] px-2.5 py-1 text-[10px] font-bold text-[#111311]">
+                Draft saved
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {hasDraft && (
+              <button
+                type="button"
+                onClick={clearDraft}
+                title="Discard saved draft"
+                className="inline-flex items-center gap-1 rounded-full border border-[#111311]/15 px-2.5 py-1 text-[10px] font-bold text-[#6B6E68] hover:text-[#111311] cursor-pointer"
+              >
+                <RotateCcw size={11} /> Clear
+              </button>
+            )}
+            <div className="flex gap-1.5">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <span
+                  key={s}
+                  className={`h-2 w-6 sm:w-7 rounded-full transition-colors ${
+                    s <= step ? 'bg-[#111311]' : 'bg-[#EAEBE2]'
+                  }`}
+                />
+              ))}
+            </div>
           </div>
         </div>
 

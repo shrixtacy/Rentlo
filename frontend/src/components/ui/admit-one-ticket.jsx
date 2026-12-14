@@ -334,7 +334,7 @@ export function TicketCard({
   geometry = TICKET_GEOMETRY,
   layout = TICKET_LAYOUT,
   colorBack = '#DBFA52',
-  colorFront = '#B2D926',
+  colorFront = '#CEE842',
   className = '',
 }) {
   const height = width / geometry.aspect;
@@ -364,13 +364,15 @@ export function TicketCard({
       style={{ width, height, clipPath: `path('${ticketClipPath(width, height, geometry)}')` }}
     >
       <div className="absolute inset-0" style={{ background: colorBack }} />
-      <Dithering
-        colorBack={colorBack}
-        colorFront={colorFront}
-        size={1.4}
-        speed={reduced ? 0 : 0.35}
-        style={{ width, height }}
-      />
+      <div className="absolute inset-0 opacity-35 pointer-events-none">
+        <Dithering
+          colorBack={colorBack}
+          colorFront={colorFront}
+          size={1.4}
+          speed={reduced ? 0 : 0.28}
+          style={{ width, height }}
+        />
+      </div>
 
       {/* Perforation line */}
       <div
@@ -542,43 +544,121 @@ export function TicketCard({
   );
 }
 
-export function TiltCard({ children, clipPath, maxTilt = 9, scale = 1.02, glare = 0.2, className = '' }) {
+export function TiltCard({ children, clipPath, maxTilt = 11, scale = 1.02, glare = 0.36, className = '' }) {
   const cardRef = useRef(null);
   const glareRef = useRef(null);
-  const [hovering, setHovering] = useState(false);
+  const targetRef = useRef({ dx: 0, dy: 0, active: false });
+  const currentRef = useRef({ dx: 0, dy: 0 });
+  const rafRef = useRef(null);
 
-  const onMove = useCallback(
-    (e) => {
+  // Smooth physics loop for both pointer & mobile gyroscope tilt + shiny glare
+  useEffect(() => {
+    let running = true;
+    const tick = () => {
+      if (!running) return;
+      const t = targetRef.current;
+      const c = currentRef.current;
+      c.dx += (t.dx - c.dx) * 0.14;
+      c.dy += (t.dy - c.dy) * 0.14;
+
       const el = cardRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const dx = (e.clientX - rect.left) / rect.width - 0.5;
-      const dy = (e.clientY - rect.top) / rect.height - 0.5;
-      el.style.transform = `perspective(1200px) rotateX(${-(dy * 2) * maxTilt}deg) rotateY(${dx * 2 * maxTilt}deg) scale(${scale})`;
-      if (glareRef.current) {
-        glareRef.current.style.background = `radial-gradient(38% 55% at ${(dx + 0.5) * 100}% ${(dy + 0.5) * 100}%, rgba(255,255,255,${glare}) 0%, rgba(255,255,255,0) 70%)`;
+      if (el) {
+        const s = t.active ? scale : 1;
+        el.style.transform = `perspective(1200px) rotateX(${(-c.dy * maxTilt).toFixed(2)}deg) rotateY(${(c.dx * maxTilt).toFixed(2)}deg) scale(${s})`;
       }
-    },
-    [maxTilt, scale, glare]
-  );
+
+      if (glareRef.current) {
+        const gx = (c.dx * 0.5 + 0.5) * 100;
+        const gy = (c.dy * 0.5 + 0.5) * 100;
+        const angle = 115 + c.dx * 35;
+        glareRef.current.style.background = `
+          radial-gradient(45% 60% at ${gx}% ${gy}%, rgba(255,255,255,${glare}) 0%, rgba(255,255,255,0) 70%),
+          linear-gradient(${angle}deg, transparent 22%, rgba(255,255,255,0.28) 48%, rgba(255,255,255,0.06) 54%, transparent 72%)
+        `;
+      }
+
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      running = false;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [maxTilt, scale, glare]);
+
+  // Mobile gyroscope listener (Android automatic, iOS via tap permission)
+  useEffect(() => {
+    const handleOrientation = (e) => {
+      if (e.gamma == null || e.beta == null) return;
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const dx = clamp(e.gamma / 28, -1, 1);
+      const dy = clamp((e.beta - 42) / 28, -1, 1);
+      targetRef.current = { dx, dy, active: true };
+    };
+
+    if (
+      typeof window !== 'undefined' &&
+      'DeviceOrientationEvent' in window &&
+      typeof window.DeviceOrientationEvent.requestPermission !== 'function'
+    ) {
+      window.addEventListener('deviceorientation', handleOrientation, true);
+    }
+
+    return () => {
+      window.removeEventListener('deviceorientation', handleOrientation, true);
+    };
+  }, []);
+
+  const requestGyroOnTap = useCallback(async () => {
+    if (
+      typeof window !== 'undefined' &&
+      'DeviceOrientationEvent' in window &&
+      typeof window.DeviceOrientationEvent.requestPermission === 'function'
+    ) {
+      try {
+        const perm = await window.DeviceOrientationEvent.requestPermission();
+        if (perm === 'granted') {
+          window.addEventListener(
+            'deviceorientation',
+            (e) => {
+              if (e.gamma == null || e.beta == null) return;
+              const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+              targetRef.current = {
+                dx: clamp(e.gamma / 28, -1, 1),
+                dy: clamp((e.beta - 42) / 28, -1, 1),
+                active: true,
+              };
+            },
+            true
+          );
+        }
+      } catch {
+        // Ignore if user declines motion access
+      }
+    }
+  }, []);
+
+  const onMove = useCallback((e) => {
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const dx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const dy = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    targetRef.current = { dx, dy, active: true };
+  }, []);
 
   const onLeave = useCallback(() => {
-    setHovering(false);
-    if (cardRef.current) {
-      cardRef.current.style.transform = 'perspective(1200px) rotateX(0deg) rotateY(0deg) scale(1)';
-    }
-    if (glareRef.current) glareRef.current.style.background = 'transparent';
+    targetRef.current = { dx: 0, dy: 0, active: false };
   }, []);
 
   return (
     <div
       ref={cardRef}
-      onPointerEnter={() => setHovering(true)}
+      onClick={requestGyroOnTap}
       onPointerMove={onMove}
       onPointerLeave={onLeave}
       className={`relative w-fit will-change-transform ${className}`}
       style={{
-        transition: hovering ? 'none' : 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
         transform: 'perspective(1200px) rotateX(0deg) rotateY(0deg) scale(1)',
         transformStyle: 'preserve-3d',
       }}
@@ -588,11 +668,8 @@ export function TiltCard({ children, clipPath, maxTilt = 9, scale = 1.02, glare 
         <div
           ref={glareRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            clipPath,
-            transition: hovering ? 'none' : 'background 420ms ease-out',
-          }}
+          className="pointer-events-none absolute inset-0 mix-blend-overlay"
+          style={{ clipPath }}
         />
       )}
     </div>
