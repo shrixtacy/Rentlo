@@ -112,7 +112,7 @@ const FAQS = [
 ];
 
 export default function LandingHomePage() {
-  const appUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL || 'http://localhost:5173';
+  const appUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL || '/app';
   const [currency, setCurrency] = useState<SupportedCurrency>('INR');
   const [openFaq, setOpenFaq] = useState<number>(0);
 

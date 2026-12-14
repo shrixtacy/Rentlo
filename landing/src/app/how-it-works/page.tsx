@@ -26,7 +26,7 @@ const STEPS = [
 ];
 
 export default function HowItWorksPage() {
-  const appUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL || 'http://localhost:5173';
+  const appUrl = process.env.NEXT_PUBLIC_DASHBOARD_URL || '/app';
   return (
     <div className="min-h-screen">
       <SiteHeader />
