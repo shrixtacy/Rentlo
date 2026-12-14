@@ -1,9 +1,36 @@
 import Listing from '../models/listing.model.js';
+import User from '../models/user.model.js';
 
 export const createListing = async (ownerId, data, imageUrls) => {
+  let owner = await User.findById(ownerId);
+  if (owner && !owner.userCode) {
+    const clean = (owner.name || 'USER').replace(/[^a-zA-Z]/g, '').toUpperCase();
+    const prefix = (clean + 'XXXX').slice(0, 4);
+    const count = await User.countDocuments();
+    owner.userCode = `${prefix}${String(count + 1).padStart(4, '0')}`;
+    await owner.save();
+  }
+
+  owner = await User.findByIdAndUpdate(
+    ownerId,
+    { $inc: { nextItemSeq: 1 } },
+    { new: true }
+  );
+
+  const seq = owner?.nextItemSeq || 1;
+  const userCode = owner?.userCode || 'RENT0001';
+  const itemCode = `${userCode}${String(seq).padStart(4, '0')}`;
+
+  const maxHostDays = Number(data.maxHostDays) || 30;
+  const hostAvailableUntil = new Date(Date.now() + maxHostDays * 24 * 60 * 60 * 1000);
+
   const listing = await Listing.create({
     ...data,
     owner: ownerId,
+    itemCode,
+    maxHostDays,
+    hostAvailableUntil,
+    isPublished: data.isPublished === true,
     images: imageUrls,
     status: 'AVAILABLE',
   });
@@ -18,11 +45,16 @@ export const searchListings = async ({
   lat,
   lng,
   radius = 10000,
-  sort = 'createdAt',
+  sort = '-createdAt',
   page = 1,
   limit = 20,
 } = {}) => {
-  const query = { status: 'AVAILABLE' };
+  const now = new Date();
+  const query = {
+    status: 'AVAILABLE',
+    isPublished: true,
+    $or: [{ hostAvailableUntil: null }, { hostAvailableUntil: { $gt: now } }],
+  };
 
   if (lat && lng) {
     query.location = {
@@ -50,7 +82,11 @@ export const searchListings = async ({
   const skip = (parseInt(page) - 1) * parseInt(limit);
 
   const [listings, total] = await Promise.all([
-    Listing.find(query).sort(sort).skip(skip).limit(parseInt(limit)),
+    Listing.find(query)
+      .populate('owner', 'name userCode avatar avgRating rentalPoints itemsLentCount kycStatus')
+      .sort(sort)
+      .skip(skip)
+      .limit(parseInt(limit)),
     Listing.countDocuments(query),
   ]);
 
