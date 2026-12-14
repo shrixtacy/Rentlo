@@ -59,7 +59,7 @@ export default function PricingPage() {
           </div>
 
           {/* Interactive Vault Earnings Calculator */}
-          <Card className="mt-10 border-2 border-[#111311]/12 bg-[#111311] p-6 text-white md:p-8">
+          <div className="mt-10 rounded-[24px] border border-white/10 bg-[#111311] p-6 text-white shadow-[var(--shadow-raised)] md:p-8">
             <div className="grid gap-8 md:grid-cols-[1.15fr_0.85fr] md:items-center">
               <div>
                 <div className="font-mono text-[11px] uppercase tracking-widest text-[#DBFA52]">
@@ -163,7 +163,7 @@ export default function PricingPage() {
                 </p>
               </div>
             </div>
-          </Card>
+          </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {PRICING_CONFIG.plans.map((plan) => {

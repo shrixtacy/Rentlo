@@ -175,7 +175,7 @@ export default function HowItWorksPage() {
           </div>
 
           {/* Vice-Versa QR State Machine Visual */}
-          <Card className="mt-12 bg-[#111311] p-6 text-white md:p-8">
+          <div className="mt-12 rounded-[24px] border border-white/10 bg-[#111311] p-6 text-white shadow-[var(--shadow-raised)] md:p-8">
             <div className="font-mono text-[11px] uppercase tracking-widest text-[#DBFA52]">
               ■ Vice-Versa QR Trust Protocol
             </div>
@@ -204,7 +204,7 @@ export default function HowItWorksPage() {
                 </div>
               ))}
             </div>
-          </Card>
+          </div>
 
           {/* Eco-Points & Extras */}
           <div className="mt-10 grid gap-5 md:grid-cols-3">
