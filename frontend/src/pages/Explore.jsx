@@ -5,6 +5,7 @@ import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import AskRentloAIModal from '../components/ai/AskRentloAIModal';
 import { CardGridSkeleton } from '../components/ui/Skeleton';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 const CATEGORIES = [
   { key: '', label: 'All' },
@@ -26,25 +27,31 @@ export default function Explore() {
   const [sortBy, setSortBy] = useState('createdAt');
   const [aiOpen, setAiOpen] = useState(false);
 
+  const fetchListings = async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const params = new URLSearchParams({ limit: '40', sort: sortBy });
+      if (category) params.set('category', category);
+      if (query.trim()) params.set('q', query.trim());
+      const res = await api.get(`/listings?${params.toString()}`);
+      const all = res.data?.data?.listings || [];
+      setListings(
+        user?._id ? all.filter((item) => (item.owner?._id || item.owner) !== user._id) : all
+      );
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchListings = async () => {
-      setLoading(true);
-      try {
-        const params = new URLSearchParams({ limit: '40', sort: sortBy });
-        if (category) params.set('category', category);
-        if (query.trim()) params.set('q', query.trim());
-        const res = await api.get(`/listings?${params.toString()}`);
-        const all = res.data?.data?.listings || [];
-        setListings(
-          user?._id ? all.filter((item) => (item.owner?._id || item.owner) !== user._id) : all
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-    const t = setTimeout(fetchListings, 250);
+    const t = setTimeout(() => fetchListings(false), 250);
     return () => clearTimeout(t);
   }, [category, query, sortBy]);
+
+  useLiveSync(() => fetchListings(true), {
+    intervalMs: 5000,
+    deps: [category, query, sortBy, user?._id],
+  });
 
   return (
     <div className="flex flex-col gap-5 pb-6">

@@ -30,6 +30,8 @@ const bookingSchema = new mongoose.Schema({
   },
   qrCodeToken: { type: String, index: true },
   returnQrToken: { type: String, index: true },
+  returnRequested: { type: Boolean, default: false },
+  returnRequestedAt: { type: Date },
   handoverAt: { type: Date },
   returnDueAt: { type: Date },
   returnedAt: { type: Date },

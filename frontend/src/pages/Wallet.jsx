@@ -15,6 +15,7 @@ import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { CardFolder } from '../components/ui/card-folder';
 import { DigitSwap } from '../components/ui/card-folder-utils/digit-swap';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 const CONTOUR_RADII = Array.from({ length: 18 }, (_, index) => 72 + index * 24);
 const COUPON_BRANDS = ['Amazon', 'Flipkart', 'Zomato', 'BookMyShow'];
@@ -100,8 +101,8 @@ export default function Wallet() {
   const [busy, setBusy] = useState(false);
   const [copiedCode, setCopiedCode] = useState('');
 
-  const loadWallet = async () => {
-    setLoading(true);
+  const loadWallet = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/wallet');
       const d = res.data?.data || {};
@@ -116,13 +117,15 @@ export default function Wallet() {
     } catch {
       // ignore
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadWallet();
+    loadWallet(false);
   }, []);
+
+  useLiveSync(() => loadWallet(true), { intervalMs: 6000 });
 
   const handleAction = async (e) => {
     e.preventDefault();

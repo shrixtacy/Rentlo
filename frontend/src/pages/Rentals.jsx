@@ -2,11 +2,12 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
-import { QrCode, ScanLine, CheckCircle2, Camera, ArrowRight, RotateCcw, Star, Package, Eye, EyeOff, Clock } from 'lucide-react';
+import { QrCode, ScanLine, CheckCircle2, Camera, ArrowRight, RotateCcw, Star, Package, Eye, EyeOff, Clock, Sparkles, PartyPopper } from 'lucide-react';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import ActiveRentalTimerCard from '../components/bookings/ActiveRentalTimerCard';
 import { ListSkeleton } from '../components/ui/Skeleton';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 export default function Rentals() {
   const navigate = useNavigate();
@@ -21,25 +22,59 @@ export default function Rentals() {
   const [cameraActive, setCameraActive] = useState(false);
   const videoRef = useRef(null);
 
-  // Review Modal
+  // Review & Celebration Modals
   const [reviewBooking, setReviewBooking] = useState(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
+  const [celebrationModal, setCelebrationModal] = useState(null);
+  const prevStatusesRef = useRef({});
+  const promptedReviewsRef = useRef(new Set());
 
-  const fetchBookings = useCallback(async () => {
-    setLoading(true);
+  const fetchBookings = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [bkRes, lstRes] = await Promise.all([
         api.get('/bookings/my'),
         api.get('/users/listings').catch(() => ({ data: { data: { listings: [] } } })),
       ]);
-      setAsRenter(bkRes.data?.data?.asRenter || []);
-      setAsOwner(bkRes.data?.data?.asOwner || []);
+      const nextRenter = bkRes.data?.data?.asRenter || [];
+      const nextOwner = bkRes.data?.data?.asOwner || [];
+
+      const prev = prevStatusesRef.current;
+      const hasPrev = Object.keys(prev).length > 0;
+      const nextMap = {};
+
+      [
+        ...nextRenter.map((b) => ({ ...b, _role: 'renter' })),
+        ...nextOwner.map((b) => ({ ...b, _role: 'owner' })),
+      ].forEach((b) => {
+        nextMap[b._id] = b.status;
+        if (hasPrev && prev[b._id] && prev[b._id] !== b.status) {
+          if (b.status === 'ACTIVE') {
+            const title = b.listing?.title || 'your item';
+            setCelebrationModal({
+              role: b._role,
+              title: b._role === 'owner' ? `Wohoo! Your ${title} is out on rent!` : `Yaay! Enjoy your ${title}!`,
+              subtitle:
+                b._role === 'owner'
+                  ? 'Handover QR Pass scanned! Your rental timer is now live and earnings are locked in.'
+                  : 'Handover confirmed! Have an awesome time using it — your rental timer is live.',
+            });
+          } else if (b.status === 'COMPLETED' && !promptedReviewsRef.current.has(b._id)) {
+            promptedReviewsRef.current.add(b._id);
+            setReviewBooking(b);
+          }
+        }
+      });
+
+      prevStatusesRef.current = nextMap;
+      setAsRenter(nextRenter);
+      setAsOwner(nextOwner);
       setHostedListings(lstRes.data?.data?.listings || []);
     } catch {
       // silent
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -55,8 +90,10 @@ export default function Rentals() {
   };
 
   useEffect(() => {
-    fetchBookings();
+    fetchBookings(false);
   }, [fetchBookings]);
+
+  useLiveSync(() => fetchBookings(true), { intervalMs: 3500 });
 
   const handleConfirmScan = async (tokenValue) => {
     const token = (tokenValue || scanInput).trim();
@@ -68,16 +105,28 @@ export default function Rentals() {
       if (token.toUpperCase().startsWith('RTN-')) {
         const res = await api.post('/bookings/scan-return', { returnQrToken: token });
         const bk = res.data?.data?.booking;
-        toast.success(`Return confirmed for ${bk?.listing?.title}!`);
+        toast.success(`Return confirmed for ${bk?.listing?.title}! Please rate the renter.`);
+        if (bk) {
+          promptedReviewsRef.current.add(bk._id);
+          setReviewBooking({ ...bk, _role: 'owner' });
+        }
       } else {
         const res = await api.post('/bookings/scan-handover', { qrCodeToken: token });
         const bk = res.data?.data?.booking;
-        toast.success(`Handover confirmed for ${bk?.listing?.title}! Timer started.`);
+        const title = bk?.listing?.title || 'the item';
+        const isOwner = String(bk?.owner?._id || bk?.owner) === String(user?._id);
+        setCelebrationModal({
+          role: isOwner ? 'owner' : 'renter',
+          title: isOwner ? `Wohoo! Your ${title} is out on rent!` : `Yaay! Enjoy your ${title}!`,
+          subtitle: isOwner
+            ? 'Handover QR Pass scanned! Rental timer is live.'
+            : 'Handover confirmed! Rental timer has started.',
+        });
       }
       setScanInput('');
       setCameraActive(false);
       setTab('passes');
-      fetchBookings();
+      fetchBookings(true);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Invalid QR token');
     }
@@ -106,11 +155,10 @@ export default function Rentals() {
   const handleEndRentEarly = async (booking) => {
     try {
       await api.post(`/bookings/${booking._id}/end-early`);
-      toast.success('Rental ended! Please leave a review.');
-      setReviewBooking(booking);
-      fetchBookings();
+      toast.success('Return QR Pass ready! Ask the host to scan it to complete return.');
+      fetchBookings(true);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not end rental');
+      toast.error(err.response?.data?.message || 'Could not start return');
     }
   };
 
@@ -164,18 +212,24 @@ export default function Rentals() {
   const handleSubmitReview = async (e) => {
     e.preventDefault();
     if (!reviewBooking) return;
+    const ownerId = reviewBooking.owner?._id || reviewBooking.owner;
+    const isHost =
+      reviewBooking._role === 'owner' ||
+      Boolean(user?._id && ownerId && String(ownerId) === String(user._id));
     try {
       await api.post('/reviews', {
         bookingId: reviewBooking._id,
-        targetType: 'LISTING',
-        targetId: reviewBooking.listing?._id,
+        targetType: isHost ? 'USER' : 'LISTING',
+        targetId: isHost
+          ? reviewBooking.renter?._id || reviewBooking.renter
+          : reviewBooking.listing?._id || reviewBooking.listing,
         rating,
         comment,
       });
       toast.success('Review submitted & bonus points awarded!');
       setReviewBooking(null);
       setComment('');
-      fetchBookings();
+      fetchBookings(true);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Could not submit review');
     }
@@ -350,13 +404,21 @@ export default function Rentals() {
                     <ActiveRentalTimerCard booking={bk} />
 
                     {!isHost && bk.returnQrToken && (
-                      <div className="rounded-[22px] bg-[#111311] text-white p-4 flex items-center justify-between gap-3">
+                      <div
+                        className={`rounded-[22px] p-4 flex items-center justify-between gap-3 ${
+                          bk.returnRequested
+                            ? 'bg-[#111311] text-white ring-2 ring-[#DBFA52]'
+                            : 'bg-[#111311] text-white'
+                        }`}
+                      >
                         <div className="min-w-0">
                           <span className="rounded-full bg-[#DBFA52] px-2.5 py-0.5 text-[10px] font-extrabold text-[#111311]">
-                            Your Return QR Pass
+                            {bk.returnRequested ? 'Return Requested · Scan Me!' : 'Your Return QR Pass'}
                           </span>
                           <p className="mt-1.5 text-[11px] text-white/75">
-                            Show to host when returning item
+                            {bk.returnRequested
+                              ? 'Ask host to scan this pass to complete return & unlock feedback'
+                              : 'Show to host when returning item'}
                           </p>
                           <p className="mt-0.5 font-mono text-[12px] font-bold text-[#DBFA52]">
                             {bk.returnQrToken}
@@ -424,9 +486,14 @@ export default function Rentals() {
                           setTab('scan');
                           setCameraActive(true);
                         }}
-                        className="inline-flex items-center justify-center gap-2 rounded-full bg-[#DBFA52] py-2.5 text-[12px] font-extrabold text-[#111311] cursor-pointer"
+                        className={`inline-flex items-center justify-center gap-2 rounded-full bg-[#DBFA52] py-2.5 text-[12px] font-extrabold text-[#111311] cursor-pointer ${
+                          bk.returnRequested ? 'ring-2 ring-[#111311] animate-pulse' : ''
+                        }`}
                       >
-                        <ScanLine size={13} /> Scan Renter&apos;s Return QR Pass
+                        <ScanLine size={13} />{' '}
+                        {bk.returnRequested
+                          ? "Renter Ready — Scan Return QR Pass!"
+                          : "Scan Renter's Return QR Pass"}
                       </button>
                     )}
                   </div>
@@ -574,12 +641,46 @@ export default function Rentals() {
         </div>
       )}
 
+      {/* Celebration Pop-Up (Renter & Host) */}
+      {celebrationModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111311]/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-[30px] bg-[#111311] text-white p-6 text-center shadow-2xl border border-[#DBFA52]/30">
+            <div className="mx-auto mb-3 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#DBFA52] text-[#111311]">
+              <PartyPopper size={28} />
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#DBFA52]">
+              <Sparkles size={11} /> {celebrationModal.role === 'owner' ? 'Host Milestone' : 'Rental Live'}
+            </span>
+            <h3 className="mt-3 text-[22px] font-extrabold leading-tight">
+              {celebrationModal.title}
+            </h3>
+            <p className="mt-2 text-[13px] text-white/75 leading-relaxed">
+              {celebrationModal.subtitle}
+            </p>
+            <button
+              type="button"
+              onClick={() => setCelebrationModal(null)}
+              className="mt-5 w-full rounded-full bg-[#DBFA52] py-3 text-[13px] font-extrabold text-[#111311] cursor-pointer"
+            >
+              Awesome, let&apos;s go!
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Rating & Feedback Modal */}
       {reviewBooking && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111311]/55 backdrop-blur-sm p-4">
           <form onSubmit={handleSubmitReview} className="w-full max-w-md rounded-[28px] bg-white p-6 shadow-2xl">
-            <h3 className="text-[20px] font-extrabold text-[#111311]">Rate your rental</h3>
-            <p className="text-[12px] text-[#6B6E68] mt-1">{reviewBooking.listing?.title}</p>
+            <h3 className="text-[20px] font-extrabold text-[#111311]">
+              {reviewBooking._role === 'owner' ? 'Rate your renter' : 'Rate your rental'}
+            </h3>
+            <p className="text-[12px] text-[#6B6E68] mt-1">
+              {reviewBooking.listing?.title}
+              {reviewBooking._role === 'owner' && reviewBooking.renter?.name
+                ? ` · Renter: ${reviewBooking.renter.name}`
+                : ''}
+            </p>
             <div className="mt-4 flex gap-2">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button

@@ -19,6 +19,7 @@ import NearbyRentalsMap from '../components/map/NearbyRentalsMap';
 import OnboardingTutorial from '../components/onboarding/OnboardingTutorial';
 import AskRentloAIModal from '../components/ai/AskRentloAIModal';
 import ActiveRentalTimerCard from '../components/bookings/ActiveRentalTimerCard';
+import { useLiveSync } from '../hooks/useLiveSync';
 
 const CATEGORY_TILES = [
   { key: 'all', label: 'All', emoji: '✨' },
@@ -43,26 +44,29 @@ export default function Home() {
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const loadHomeData = async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [listingsRes, hotspotsRes, bookingsRes, lbRes] = await Promise.all([
+        api.get('/listings?limit=30'),
+        api.get('/listings/hotspots').catch(() => ({ data: { data: { hotspots: [] } } })),
+        api.get('/bookings/my').catch(() => ({ data: { data: { asRenter: [] } } })),
+        api.get('/users/leaderboard').catch(() => ({ data: { data: { leaderboard: [] } } })),
+      ]);
+      setListings(listingsRes.data?.data?.listings || []);
+      setHotspots(hotspotsRes.data?.data?.hotspots || []);
+      setBookings(bookingsRes.data?.data?.asRenter || []);
+      setLeaderboard(lbRes.data?.data?.leaderboard || []);
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const loadHomeData = async () => {
-      setLoading(true);
-      try {
-        const [listingsRes, hotspotsRes, bookingsRes, lbRes] = await Promise.all([
-          api.get('/listings?limit=30'),
-          api.get('/listings/hotspots').catch(() => ({ data: { data: { hotspots: [] } } })),
-          api.get('/bookings/my').catch(() => ({ data: { data: { asRenter: [] } } })),
-          api.get('/users/leaderboard').catch(() => ({ data: { data: { leaderboard: [] } } })),
-        ]);
-        setListings(listingsRes.data?.data?.listings || []);
-        setHotspots(hotspotsRes.data?.data?.hotspots || []);
-        setBookings(bookingsRes.data?.data?.asRenter || []);
-        setLeaderboard(lbRes.data?.data?.leaderboard || []);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadHomeData();
+    loadHomeData(false);
   }, []);
+
+  useLiveSync(() => loadHomeData(true), { intervalMs: 5000 });
 
   const featuredBooking = useMemo(
     () =>

@@ -123,6 +123,28 @@ export const scanHandoverQR = asyncHandler(async (req, res) => {
     .populate('renter', 'name avatar')
     .populate('owner', 'name avatar');
 
+  const listingTitle = populated?.listing?.title || 'the item';
+  await Promise.all([
+    createNotification({
+      io: req.app.get('io'),
+      recipientId: booking.owner,
+      type: 'BOOKING_ACTIVE',
+      title: `Wohoo! Your ${listingTitle} is out on rent! 🎉`,
+      message: `${populated?.renter?.name || 'Renter'} scanned the handover pass. Rental timer is now live!`,
+      link: '/rentals',
+      metadata: { bookingId: booking._id },
+    }),
+    createNotification({
+      io: req.app.get('io'),
+      recipientId: booking.renter,
+      type: 'BOOKING_ACTIVE',
+      title: `Yaay! Enjoy your ${listingTitle}! ✨`,
+      message: `Handover confirmed! Your rental timer has started.`,
+      link: '/rentals',
+      metadata: { bookingId: booking._id },
+    }),
+  ]);
+
   return successResponse(res, 200, 'Handover confirmed via QR scan', { booking: populated });
 });
 
@@ -320,15 +342,27 @@ export const scanReturnQR = asyncHandler(async (req, res) => {
     status: 'AVAILABLE',
   });
 
-  await createNotification({
-    io: req.app.get('io'),
-    recipientId: booking.renter,
-    type: 'RETURN_CONFIRMED',
-    title: 'Return Confirmed!',
-    message: `Host scanned your Return QR Pass for ${booking.listing?.title || 'the item'}. Rental completed!`,
-    link: '/rentals',
-    metadata: { bookingId: booking._id },
-  });
+  const listingTitle = booking.listing?.title || 'the item';
+  await Promise.all([
+    createNotification({
+      io: req.app.get('io'),
+      recipientId: booking.renter,
+      type: 'RETURN_CONFIRMED',
+      title: 'Return Confirmed! Leave a Review ⭐',
+      message: `Host scanned your Return QR Pass for ${listingTitle}. Rental completed — rate your experience!`,
+      link: '/rentals',
+      metadata: { bookingId: booking._id },
+    }),
+    createNotification({
+      io: req.app.get('io'),
+      recipientId: booking.owner,
+      type: 'RETURN_CONFIRMED',
+      title: 'Item Returned! Rate Renter ⭐',
+      message: `You confirmed the return of ${listingTitle}. Leave a quick review for the renter!`,
+      link: '/rentals',
+      metadata: { bookingId: booking._id },
+    }),
+  ]);
 
   return successResponse(res, 200, 'Return confirmed via Return QR Pass', { booking });
 });
@@ -351,23 +385,27 @@ export const endRentalEarly = asyncHandler(async (req, res) => {
     throw err;
   }
 
-  booking.status = 'RETURNED';
-  booking.returnedAt = new Date();
+  if (!booking.returnQrToken) {
+    booking.returnQrToken = crypto.randomBytes(16).toString('hex');
+  }
+  booking.returnRequested = true;
+  booking.returnRequestedAt = new Date();
   await booking.save();
-
-  await Listing.findByIdAndUpdate(booking.listing?._id || booking.listing, {
-    status: 'AVAILABLE',
-  });
 
   await createNotification({
     io: req.app.get('io'),
     recipientId: booking.owner,
-    type: 'RETURN_CONFIRMED',
-    title: 'Rental Ended by Renter',
-    message: `Renter ended the rental early for ${booking.listing?.title || 'your item'}.`,
+    type: 'RETURN_REQUESTED',
+    title: 'Return QR Pass Ready 📱',
+    message: `Renter wants to return ${booking.listing?.title || 'your item'} — scan their Return QR Pass to complete!`,
     link: '/rentals',
     metadata: { bookingId: booking._id },
   });
 
-  return successResponse(res, 200, 'Rental ended! Please leave a review.', { booking });
+  return successResponse(
+    res,
+    200,
+    'Return QR Pass ready! Ask the host to scan it to complete the return.',
+    { booking }
+  );
 });

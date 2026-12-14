@@ -5,6 +5,7 @@ import {
   getMessagesController,
   sendMessageController,
   markRead,
+  setTypingController,
 } from '../controllers/chat.controller.js';
 import { verifyToken } from '../middlewares/auth.middleware.js';
 import CallInvite from '../models/callInvite.model.js';
@@ -242,9 +243,11 @@ router.get('/call-signal/:roomId', verifyToken, async (req, res, next) => {
 
 router.get('/conversations/:conversationId/messages', verifyToken, getMessagesController);
 router.post('/conversations/:conversationId/messages', verifyToken, sendMessageController);
+router.post('/conversations/:conversationId/typing', verifyToken, setTypingController);
 router.patch('/conversations/:conversationId/read', verifyToken, markRead);
 router.get('/:conversationId/messages', verifyToken, getMessagesController);
 router.post('/:conversationId/messages', verifyToken, sendMessageController);
+router.post('/:conversationId/typing', verifyToken, setTypingController);
 router.patch('/:conversationId/read', verifyToken, markRead);
 
 export default router;

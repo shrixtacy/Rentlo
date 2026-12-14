@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Send, ArrowRight, ArrowLeft, Video, Sparkles } from 'lucide-react';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
+import { useLiveSync } from '../hooks/useLiveSync';
 import VideoCallModal from '../components/chat/VideoCallModal';
 import AskRentloAIModal from '../components/ai/AskRentloAIModal';
 
@@ -20,10 +21,14 @@ export default function Messages() {
   const [messages, setMessages] = useState([]);
   const [mobileView, setMobileView] = useState(paramConvId ? 'thread' : 'list');
   const [draft, setDraft] = useState('');
+  const [otherUserTyping, setOtherUserTyping] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const messagesEndRef = useRef(null);
+  const lastTypingPingRef = useRef(0);
+  const typingStopTimerRef = useRef(null);
 
-  useEffect(() => {
+  const fetchConversations = () => {
     api
       .get('/chat/conversations')
       .then((res) => {
@@ -32,7 +37,13 @@ export default function Messages() {
         if (!activeId && list.length > 0) setActiveId(list[0]._id);
       })
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    fetchConversations();
   }, []);
+
+  useLiveSync(fetchConversations, { intervalMs: 4000 });
 
   useEffect(() => {
     if (!activeId) return;
@@ -44,14 +55,70 @@ export default function Messages() {
         .get(`/chat/conversations/${activeId}/messages`)
         .then((res) => {
           setMessages(res.data?.data?.messages || []);
+          const typingIds = res.data?.data?.typingUserIds || [];
+          setOtherUserTyping(typingIds.length > 0);
         })
         .catch(() => {});
     };
 
     fetchMsgs();
-    const timer = setInterval(fetchMsgs, 3000);
-    return () => clearInterval(timer);
-  }, [activeId, socket]);
+    const timer = setInterval(fetchMsgs, 1500);
+    const onFocus = () => fetchMsgs();
+    window.addEventListener('focus', onFocus);
+
+    const onSocketTyping = (payload) => {
+      if (!payload || payload.conversationId === activeId) {
+        if (payload?.userId !== user?._id) setOtherUserTyping(true);
+      }
+    };
+    const onSocketStopTyping = (payload) => {
+      if (!payload || payload.conversationId === activeId) {
+        if (payload?.userId !== user?._id) setOtherUserTyping(false);
+      }
+    };
+    socket?.on('user_typing', onSocketTyping);
+    socket?.on('user_stop_typing', onSocketStopTyping);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      socket?.off('user_typing', onSocketTyping);
+      socket?.off('user_stop_typing', onSocketStopTyping);
+    };
+  }, [activeId, socket, user?._id]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length, otherUserTyping]);
+
+  const sendTypingStatus = (isTyping) => {
+    if (!activeId) return;
+    if (isTyping) {
+      socket?.emit('typing', { conversationId: activeId, userId: user?._id });
+    } else {
+      socket?.emit('stop_typing', { conversationId: activeId, userId: user?._id });
+    }
+    api.post(`/chat/conversations/${activeId}/typing`, { isTyping }).catch(() => {});
+  };
+
+  const handleDraftChange = (e) => {
+    const val = e.target.value;
+    setDraft(val);
+    if (!activeId) return;
+    if (!val.trim()) {
+      sendTypingStatus(false);
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTypingPingRef.current > 1800) {
+      lastTypingPingRef.current = now;
+      sendTypingStatus(true);
+    }
+    if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+    typingStopTimerRef.current = setTimeout(() => {
+      sendTypingStatus(false);
+    }, 2600);
+  };
 
   useEffect(() => {
     if (!socket) return;
@@ -193,7 +260,11 @@ export default function Messages() {
                     {otherUser?.name || 'Chat'}
                   </div>
                   <div className="text-[11px] text-[#6B6E68] truncate">
-                    {activeConv.listing?.title || 'Rentlo Item'}
+                    {otherUserTyping ? (
+                      <span className="font-semibold text-emerald-600 animate-pulse">typing...</span>
+                    ) : (
+                      activeConv.listing?.title || 'Rentlo Item'
+                    )}
                   </div>
                 </div>
               </div>
@@ -236,13 +307,24 @@ export default function Messages() {
                   </div>
                 );
               })}
+              {otherUserTyping && (
+                <div className="flex justify-start">
+                  <div className="rounded-[18px] rounded-bl-sm bg-[#F4F4EE] px-4 py-2.5 text-[12px] text-[#6B6E68] inline-flex items-center gap-1.5">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#6B6E68] animate-bounce [animation-delay:0ms]" />
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#6B6E68] animate-bounce [animation-delay:150ms]" />
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#6B6E68] animate-bounce [animation-delay:300ms]" />
+                    <span className="ml-1 text-[11px] font-medium">typing...</span>
+                  </div>
+                </div>
+              )}
+              <div ref={messagesEndRef} />
             </div>
 
             <form onSubmit={handleSend} className="border-t border-[#111311]/8 p-3 flex items-center gap-2 bg-white">
               <input
                 type="text"
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={handleDraftChange}
                 placeholder="Type a message..."
                 className="flex-1 min-w-0 rounded-full bg-[#F4F4EE] px-4 py-2.5 text-[13px] focus:outline-none"
               />

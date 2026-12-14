@@ -9,6 +9,7 @@ const conversationSchema = new mongoose.Schema({
   listing: { type: mongoose.Schema.Types.ObjectId, ref: 'Listing' },
   lastMessage: { type: String },
   lastMessageAt: { type: Date, default: Date.now },
+  typingBy: { type: mongoose.Schema.Types.Mixed, default: {} },
   createdAt: { type: Date, default: Date.now },
 });
 
