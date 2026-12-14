@@ -111,7 +111,11 @@ export const scanHandoverQR = asyncHandler(async (req, res) => {
   await Promise.all([
     User.findByIdAndUpdate(booking.owner, { $inc: { rentalPoints: 20, itemsLentCount: 1 } }),
     User.findByIdAndUpdate(booking.renter, { $inc: { rentalPoints: 5, itemsRentedCount: 1 } }),
-    Listing.findByIdAndUpdate(booking.listing, { $inc: { rentedCount: 1 } }),
+    Listing.findByIdAndUpdate(booking.listing, {
+      status: 'RENTED',
+      isPublished: false,
+      $inc: { rentedCount: 1 },
+    }),
   ]);
 
   const populated = await Booking.findById(booking._id)

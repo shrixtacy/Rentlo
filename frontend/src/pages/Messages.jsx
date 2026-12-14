@@ -37,12 +37,20 @@ export default function Messages() {
   useEffect(() => {
     if (!activeId) return;
     socket?.emit('join_conversation', activeId);
-    api
-      .get(`/chat/conversations/${activeId}/messages`)
-      .then((res) => {
-        setMessages(res.data?.data?.messages || []);
-      })
-      .catch(() => {});
+
+    const fetchMsgs = () => {
+      if (document.visibilityState !== 'visible') return;
+      api
+        .get(`/chat/conversations/${activeId}/messages`)
+        .then((res) => {
+          setMessages(res.data?.data?.messages || []);
+        })
+        .catch(() => {});
+    };
+
+    fetchMsgs();
+    const timer = setInterval(fetchMsgs, 3000);
+    return () => clearInterval(timer);
   }, [activeId, socket]);
 
   useEffect(() => {

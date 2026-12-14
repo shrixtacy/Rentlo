@@ -108,6 +108,10 @@ export const verifyPayment = async ({ bookingId, razorpayOrderId, razorpayPaymen
   ).populate('listing', 'title images pricePerDay');
 
   if (booking) {
+    await Listing.findByIdAndUpdate(booking.listing?._id || booking.listing, {
+      status: 'RENTED',
+      isPublished: false,
+    });
     await settleBookingToWallet(booking, 'Razorpay Checkout');
   }
 
@@ -198,6 +202,11 @@ export const payWithWallet = async (bookingId, renterId) => {
   booking.status = 'CONFIRMED';
   booking.qrCodeToken = qrCodeToken;
   await booking.save();
+
+  await Listing.findByIdAndUpdate(booking.listing?._id || booking.listing, {
+    status: 'RENTED',
+    isPublished: false,
+  });
 
   await Payment.create({
     booking: bookingId,

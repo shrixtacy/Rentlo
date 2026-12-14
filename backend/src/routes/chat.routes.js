@@ -240,6 +240,9 @@ router.get('/call-signal/:roomId', verifyToken, async (req, res, next) => {
   }
 });
 
+router.get('/conversations/:conversationId/messages', verifyToken, getMessagesController);
+router.post('/conversations/:conversationId/messages', verifyToken, sendMessageController);
+router.patch('/conversations/:conversationId/read', verifyToken, markRead);
 router.get('/:conversationId/messages', verifyToken, getMessagesController);
 router.post('/:conversationId/messages', verifyToken, sendMessageController);
 router.patch('/:conversationId/read', verifyToken, markRead);
