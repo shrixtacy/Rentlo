@@ -16,18 +16,43 @@ export const getProfile = asyncHandler(async (req, res) => {
 });
 
 export const updateProfile = asyncHandler(async (req, res) => {
-  const { name, phone, address, role } = req.body;
+  const { name, phone, address, role, bio, location } = req.body;
   const updateFields = {};
   if (name !== undefined) updateFields.name = name;
   if (phone !== undefined) updateFields.phone = phone;
   if (address !== undefined) updateFields.address = address;
   if (role !== undefined) updateFields.role = role;
+  if (bio !== undefined) updateFields.bio = bio;
+  if (location !== undefined) updateFields.location = location;
   const user = await User.findByIdAndUpdate(
     req.user.id,
     updateFields,
     { new: true, runValidators: true }
   ).select('-passwordHash');
   return successResponse(res, 200, 'Profile updated', { user });
+});
+
+export const getPublicProfile = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.id).select(
+    'name userCode avatar bio address.city address.state address.full kycStatus rentalPoints itemsLentCount itemsRentedCount avgRating reviewCount createdAt'
+  );
+  if (!user) {
+    const err = new Error('User not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  const listings = await Listing.find({ owner: user._id, status: { $ne: 'DELETED' } }).sort({
+    createdAt: -1,
+  });
+  return successResponse(res, 200, 'Public profile fetched', { user, listings });
+});
+
+export const getLeaderboard = asyncHandler(async (req, res) => {
+  const users = await User.find({ isActive: true })
+    .select('name avatar bio address rentalPoints itemsLentCount itemsRentedCount avgRating reviewCount kycStatus')
+    .sort({ rentalPoints: -1, itemsLentCount: -1 })
+    .limit(20);
+  return successResponse(res, 200, 'Leaderboard fetched', { leaderboard: users });
 });
 
 export const uploadAvatar = asyncHandler(async (req, res) => {

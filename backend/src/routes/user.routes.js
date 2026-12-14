@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import {
   getProfile,
+  getPublicProfile,
   updateProfile,
+  getLeaderboard,
   uploadAvatar as uploadAvatarController,
   uploadKYC as uploadKYCController,
   getMyListings,
@@ -16,6 +18,8 @@ import {
 
 const router = Router();
 
+router.get('/leaderboard', getLeaderboard);
+router.get('/:id/public', getPublicProfile);
 router.get('/profile', verifyToken, getProfile);
 router.patch('/profile', verifyToken, updateProfile);
 router.post('/avatar', verifyToken, uploadAvatarMiddleware, uploadAvatarController);

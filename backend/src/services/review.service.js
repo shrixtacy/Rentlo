@@ -1,6 +1,7 @@
 import Booking from '../models/booking.model.js';
 import Review from '../models/review.model.js';
 import Listing from '../models/listing.model.js';
+import User from '../models/user.model.js';
 
 export const submitReview = async ({ bookingId, reviewerId, targetType, targetId, rating, comment }) => {
   const booking = await Booking.findById(bookingId);
@@ -9,8 +10,8 @@ export const submitReview = async ({ bookingId, reviewerId, targetType, targetId
     err.statusCode = 404;
     throw err;
   }
-  if (booking.status !== 'COMPLETED') {
-    const err = new Error('Booking must be completed before reviewing');
+  if (!['RETURNED', 'COMPLETED'].includes(booking.status)) {
+    const err = new Error('Booking must be returned or completed before reviewing');
     err.statusCode = 400;
     throw err;
   }
@@ -39,6 +40,9 @@ export const submitReview = async ({ bookingId, reviewerId, targetType, targetId
         avgRating: Math.round(agg[0].avgRating * 10) / 10,
         reviewCount: agg[0].count,
       });
+    }
+    if (rating >= 4) {
+      await User.findByIdAndUpdate(booking.owner, { $inc: { rentalPoints: 15 } });
     }
   }
 
