@@ -10,6 +10,7 @@ import chatRoutes from './chat.routes.js';
 import adminRoutes from './admin.routes.js';
 import aiRoutes from './ai.routes.js';
 import walletRoutes from './wallet.routes.js';
+import notificationRoutes from './notification.routes.js';
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use('/chat', chatRoutes);
 router.use('/admin', adminRoutes);
 router.use('/ai', aiRoutes);
 router.use('/wallet', walletRoutes);
+router.use('/notifications', notificationRoutes);
 
 export default router;

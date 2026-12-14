@@ -5,6 +5,7 @@ import User from '../models/user.model.js';
 import WalletTransaction from '../models/walletTransaction.model.js';
 import Listing from '../models/listing.model.js';
 import { razorpayInstance } from '../configs/razorpay.config.js';
+import { createNotification } from './notification.service.js';
 
 const isRealRazorpay = () => {
   const keyId = process.env.RAZORPAY_KEY_ID;
@@ -158,6 +159,15 @@ export async function settleBookingToWallet(booking, methodLabel = 'Razorpay') {
       status: 'COMPLETED',
     },
   ]);
+
+  await createNotification({
+    recipientId: booking.owner,
+    type: 'BOOKING_PAID',
+    title: 'New Rental Order Paid!',
+    message: `Payment received for ${booking.listing?.title || 'your item'}. Share your Handover QR Pass to start the rental.`,
+    link: '/rentals',
+    metadata: { bookingId: booking._id, qrCodeToken: booking.qrCodeToken },
+  });
 }
 
 export const payWithWallet = async (bookingId, renterId) => {

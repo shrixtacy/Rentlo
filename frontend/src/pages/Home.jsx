@@ -14,6 +14,7 @@ import {
   Flame,
 } from 'lucide-react';
 import api from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import NearbyRentalsMap from '../components/map/NearbyRentalsMap';
 import OnboardingTutorial from '../components/onboarding/OnboardingTutorial';
 import AskRentloAIModal from '../components/ai/AskRentloAIModal';
@@ -32,6 +33,7 @@ const CATEGORY_TILES = [
 
 export default function Home() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [listings, setListings] = useState([]);
   const [hotspots, setHotspots] = useState([]);
   const [bookings, setBookings] = useState([]);

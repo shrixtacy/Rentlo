@@ -2,13 +2,15 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
-import { QrCode, ScanLine, CheckCircle2, Camera, ArrowRight, RotateCcw, Star, Package, Eye, EyeOff } from 'lucide-react';
+import { QrCode, ScanLine, CheckCircle2, Camera, ArrowRight, RotateCcw, Star, Package, Eye, EyeOff, Clock } from 'lucide-react';
 import api from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import ActiveRentalTimerCard from '../components/bookings/ActiveRentalTimerCard';
 import { ListSkeleton } from '../components/ui/Skeleton';
 
 export default function Rentals() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [asRenter, setAsRenter] = useState([]);
   const [asOwner, setAsOwner] = useState([]);
   const [hostedListings, setHostedListings] = useState([]);
@@ -59,19 +61,45 @@ export default function Rentals() {
   const handleConfirmScan = async (tokenValue) => {
     const token = (tokenValue || scanInput).trim();
     if (!token) {
-      toast.error('Enter or scan a QR handover token.');
+      toast.error('Enter or scan a QR pass token.');
       return;
     }
     try {
-      const res = await api.post('/bookings/scan-handover', { qrCodeToken: token });
-      const bk = res.data?.data?.booking;
-      toast.success(`Handover confirmed for ${bk?.listing?.title}! Timer started & points awarded.`);
+      if (token.toUpperCase().startsWith('RTN-')) {
+        const res = await api.post('/bookings/scan-return', { returnQrToken: token });
+        const bk = res.data?.data?.booking;
+        toast.success(`Return confirmed for ${bk?.listing?.title}!`);
+      } else {
+        const res = await api.post('/bookings/scan-handover', { qrCodeToken: token });
+        const bk = res.data?.data?.booking;
+        toast.success(`Handover confirmed for ${bk?.listing?.title}! Timer started.`);
+      }
       setScanInput('');
       setCameraActive(false);
       setTab('passes');
       fetchBookings();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Invalid QR token');
+    }
+  };
+
+  const handleRequestExtension = async (bookingId, extraDays = 1) => {
+    try {
+      await api.post(`/bookings/${bookingId}/extend-request`, { extraDays });
+      toast.success(`Extension request (+${extraDays}d) sent to host!`);
+      fetchBookings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not request extension');
+    }
+  };
+
+  const handleRespondExtension = async (bookingId, action) => {
+    try {
+      await api.patch(`/bookings/${bookingId}/extend-respond`, { action });
+      toast.success(action === 'APPROVE' ? 'Extension approved!' : 'Extension declined');
+      fetchBookings();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not respond to extension');
     }
   };
 
@@ -297,17 +325,87 @@ export default function Rentals() {
         ) : (
           <div className="grid gap-5 md:grid-cols-2">
             {allBookings.map((bk) => {
+              const ownerId = bk.owner?._id || bk.owner;
+              const isHost = Boolean(user?._id && ownerId === user._id);
+
               if (bk.status === 'ACTIVE') {
                 return (
-                  <div key={bk._id} className="flex flex-col gap-2">
+                  <div key={bk._id} className="flex flex-col gap-2.5">
                     <ActiveRentalTimerCard booking={bk} />
-                    <button
-                      type="button"
-                      onClick={() => handleMarkReturned(bk)}
-                      className="inline-flex items-center justify-center gap-2 rounded-full bg-white border border-[#111311]/12 py-2.5 text-[12px] font-bold text-[#111311] cursor-pointer"
-                    >
-                      <RotateCcw size={13} /> Mark Returned &amp; Rate Item
-                    </button>
+
+                    {!isHost && bk.returnQrToken && (
+                      <div className="rounded-[22px] bg-[#111311] text-white p-4 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="rounded-full bg-[#DBFA52] px-2.5 py-0.5 text-[10px] font-extrabold text-[#111311]">
+                            Your Return QR Pass
+                          </span>
+                          <p className="mt-1.5 text-[11px] text-white/75">
+                            Show to host when returning item
+                          </p>
+                          <p className="mt-0.5 font-mono text-[12px] font-bold text-[#DBFA52]">
+                            {bk.returnQrToken}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-white p-2 shrink-0">
+                          <QRCodeSVG value={bk.returnQrToken} size={68} />
+                        </div>
+                      </div>
+                    )}
+
+                    {!isHost && (
+                      <div className="flex flex-wrap gap-2">
+                        {bk.extensionRequest?.status === 'PENDING' ? (
+                          <span className="flex-1 rounded-full bg-[#FEF3C7] px-4 py-2.5 text-center text-[12px] font-bold text-[#92400E]">
+                            Extension Pending (+{bk.extensionRequest.extraDays}d · ₹{bk.extensionRequest.extraAmount})
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleRequestExtension(bk._id, 1)}
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#111311] py-2.5 px-4 text-[12px] font-bold text-[#DBFA52] cursor-pointer"
+                          >
+                            <Clock size={13} /> Request +1 Day Extension
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {isHost && bk.extensionRequest?.status === 'PENDING' && (
+                      <div className="rounded-[20px] bg-[#E9F8B0] p-3.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-[12px] font-bold text-[#111311]">
+                          Extension Request: +{bk.extensionRequest.extraDays}d (₹{bk.extensionRequest.extraAmount})
+                        </div>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleRespondExtension(bk._id, 'APPROVE')}
+                            className="rounded-full bg-[#111311] px-3 py-1.5 text-[11px] font-bold text-[#DBFA52] cursor-pointer"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRespondExtension(bk._id, 'DECLINE')}
+                            className="rounded-full border border-[#111311]/20 bg-white px-3 py-1.5 text-[11px] font-bold text-[#111311] cursor-pointer"
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {isHost && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTab('scan');
+                          setCameraActive(true);
+                        }}
+                        className="inline-flex items-center justify-center gap-2 rounded-full bg-[#DBFA52] py-2.5 text-[12px] font-extrabold text-[#111311] cursor-pointer"
+                      >
+                        <ScanLine size={13} /> Scan Renter&apos;s Return QR Pass
+                      </button>
+                    )}
                   </div>
                 );
               }
@@ -335,7 +433,7 @@ export default function Rentals() {
                   <div>
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="rounded-full bg-[#DBFA52] px-3 py-1 font-extrabold text-[#111311]">
-                        QR Handover Pass
+                        {isHost ? 'Host Handover Pass' : 'Awaiting Handover Scan'}
                       </span>
                       <span className="font-mono text-white/70">{bk.qrCodeToken || bk._id.slice(-6)}</span>
                     </div>
@@ -343,22 +441,28 @@ export default function Rentals() {
                     <p className="text-[12px] text-white/70 mt-1">
                       Total Paid: ₹{bk.totalAmount} · {bk.totalDays} days ({bk.durationType})
                     </p>
-                    {bk.qrCodeToken && (
+                    {isHost && bk.qrCodeToken && (
                       <div className="mt-4 rounded-[20px] bg-white p-5 flex flex-col items-center">
                         <QRCodeSVG value={bk.qrCodeToken} size={140} />
                         <div className="mt-2 font-mono text-[12px] font-bold text-[#111311]">
                           {bk.qrCodeToken}
                         </div>
+                        <p className="mt-1 text-[10px] text-[#6B6E68]">
+                          Ask renter to scan this QR to start the rental timer
+                        </p>
                       </div>
                     )}
                   </div>
-                  {bk.qrCodeToken && (
+                  {!isHost && bk.qrCodeToken && (
                     <button
                       type="button"
-                      onClick={() => handleConfirmScan(bk.qrCodeToken)}
+                      onClick={() => {
+                        setTab('scan');
+                        setCameraActive(true);
+                      }}
                       className="mt-4 w-full flex items-center justify-between rounded-full bg-[#DBFA52] px-4 py-2.5 text-[13px] font-extrabold text-[#111311] cursor-pointer"
                     >
-                      <span>Scan / Confirm Handover</span>
+                      <span>Scan Host&apos;s QR to Start Rental</span>
                       <ArrowRight size={14} />
                     </button>
                   )}

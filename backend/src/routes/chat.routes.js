@@ -9,6 +9,7 @@ import {
 import { verifyToken } from '../middlewares/auth.middleware.js';
 import CallInvite from '../models/callInvite.model.js';
 import User from '../models/user.model.js';
+import { createNotification } from '../services/notification.service.js';
 
 const router = Router();
 
@@ -42,6 +43,22 @@ router.post('/call-invite', verifyToken, async (req, res, next) => {
         createdAt: invite.createdAt,
       });
     }
+
+    await createNotification({
+      io,
+      recipientId: targetUserId,
+      type: 'VIDEO_REQUEST',
+      title: 'Incoming Video Meet Request',
+      message: `${invite.callerName} wants to video inspect ${invite.listingTitle}.`,
+      link: '/messages',
+      metadata: {
+        inviteId: invite._id,
+        roomId,
+        listingTitle: invite.listingTitle,
+        callerId: req.user.id,
+        callerName: invite.callerName,
+      },
+    });
 
     return res.status(201).json({ success: true, data: { invite } });
   } catch (err) {

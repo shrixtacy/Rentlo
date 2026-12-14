@@ -10,6 +10,7 @@ import {
 } from '../services/listing.service.js';
 import Listing from '../models/listing.model.js';
 import Booking from '../models/booking.model.js';
+import { notifyNearbyUsersForListing } from '../services/notification.service.js';
 
 export const createListingController = asyncHandler(async (req, res) => {
   const uploadedUrls = (req.files || []).map((f) => f.path);
@@ -68,6 +69,9 @@ export const toggleListingVisibility = asyncHandler(async (req, res) => {
     );
   }
   await listing.save();
+  if (listing.isPublished) {
+    notifyNearbyUsersForListing({ io: req.app.get('io'), listing, ownerId: req.user.id });
+  }
   return successResponse(res, 200, 'Listing visibility updated', { listing });
 });
 

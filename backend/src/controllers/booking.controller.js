@@ -7,8 +7,11 @@ import {
 } from '../services/booking.service.js';
 import Booking from '../models/booking.model.js';
 
+import crypto from 'crypto';
 import User from '../models/user.model.js';
 import Listing from '../models/listing.model.js';
+import WalletTransaction from '../models/walletTransaction.model.js';
+import { createNotification } from '../services/notification.service.js';
 
 export const createBookingController = asyncHandler(async (req, res) => {
   const { listingId, startDate, endDate, durationType, renterNote } = req.body;
@@ -96,10 +99,12 @@ export const scanHandoverQR = asyncHandler(async (req, res) => {
 
   const now = new Date();
   const returnDueAt = new Date(now.getTime() + (booking.totalDays || 1) * 24 * 60 * 60 * 1000);
+  const returnQrToken = `RTN-${crypto.randomBytes(3).toString('hex').toUpperCase()}-${booking._id.toString().slice(-4).toUpperCase()}`;
 
   booking.status = 'ACTIVE';
   booking.handoverAt = now;
   booking.returnDueAt = returnDueAt;
+  booking.returnQrToken = returnQrToken;
   await booking.save();
 
   // Award leaderboard points & increment counters (renter +5 pts per rental)
@@ -137,4 +142,189 @@ export const saveMeetingSummary = asyncHandler(async (req, res) => {
     throw err;
   }
   return successResponse(res, 200, 'Meeting summary saved', { booking });
+});
+
+export const requestBookingExtension = asyncHandler(async (req, res) => {
+  const extraDays = Math.max(1, Math.min(30, Number(req.body.extraDays) || 1));
+  const booking = await Booking.findById(req.params.id).populate('listing', 'title pricePerDay pricingModel');
+  if (!booking) {
+    const err = new Error('Booking not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (booking.renter.toString() !== req.user.id) {
+    const err = new Error('Only the renter can request an extension');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (booking.status !== 'ACTIVE') {
+    const err = new Error('Extensions can only be requested on active rentals');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const dailyRate = booking.listing?.pricePerDay || Math.round((booking.rentalFee || 100) / Math.max(1, booking.totalDays));
+  const extraRentalFee = dailyRate * extraDays;
+  const feeRate = booking.durationType === 'month' ? 0.2 : 0.02;
+  const extraAmount = Math.round(extraRentalFee * (1 + feeRate));
+
+  booking.extensionRequest = {
+    status: 'PENDING',
+    extraDays,
+    extraAmount,
+    requestedAt: new Date(),
+  };
+  await booking.save();
+
+  await createNotification({
+    io: req.app.get('io'),
+    recipientId: booking.owner,
+    type: 'EXTENSION_REQUEST',
+    title: 'Rental Extension Requested',
+    message: `Renter wants +${extraDays} day(s) for ${booking.listing?.title || 'your item'} (₹${extraAmount}).`,
+    link: '/rentals',
+    metadata: { bookingId: booking._id, extraDays, extraAmount },
+  });
+
+  return successResponse(res, 200, 'Extension request sent to host', { booking });
+});
+
+export const respondBookingExtension = asyncHandler(async (req, res) => {
+  const { action } = req.body; // 'APPROVE' | 'DECLINE'
+  const booking = await Booking.findById(req.params.id).populate('listing', 'title pricePerDay');
+  if (!booking) {
+    const err = new Error('Booking not found');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (booking.owner.toString() !== req.user.id) {
+    const err = new Error('Only the host can respond to extension requests');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (booking.extensionRequest?.status !== 'PENDING') {
+    const err = new Error('No pending extension request');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const { extraDays, extraAmount } = booking.extensionRequest;
+  if (action === 'APPROVE') {
+    const renter = await User.findById(booking.renter);
+    if (renter && (renter.walletBalance || 0) >= extraAmount) {
+      await User.findByIdAndUpdate(booking.renter, { $inc: { walletBalance: -extraAmount } });
+    }
+    const feeRate = booking.durationType === 'month' ? 0.2 : 0.02;
+    const hostNet = Math.max(0, Math.round(extraAmount * (1 - feeRate)));
+    await User.findByIdAndUpdate(booking.owner, {
+      $inc: { walletBalance: hostNet, totalEarned: hostNet },
+    });
+    await WalletTransaction.create([
+      {
+        user: booking.renter,
+        type: 'RENTAL_PAYMENT',
+        direction: 'DEBIT',
+        grossAmount: extraAmount,
+        commissionRate: feeRate * 100,
+        commissionAmount: extraAmount - hostNet,
+        netAmount: extraAmount,
+        listing: booking.listing?._id,
+        booking: booking._id,
+        title: `Extension (+${extraDays}d) · ${booking.listing?.title || 'Item'}`,
+        methodLabel: 'Extension approved',
+        status: 'COMPLETED',
+      },
+      {
+        user: booking.owner,
+        type: 'RENTAL_EARNING',
+        direction: 'CREDIT',
+        grossAmount: extraAmount,
+        commissionRate: feeRate * 100,
+        commissionAmount: extraAmount - hostNet,
+        netAmount: hostNet,
+        listing: booking.listing?._id,
+        booking: booking._id,
+        title: `Extension earned (+${extraDays}d) · ${booking.listing?.title || 'Item'}`,
+        methodLabel: `${feeRate * 100}% platform fee deducted`,
+        status: 'COMPLETED',
+      },
+    ]);
+
+    const baseDue = booking.returnDueAt ? new Date(booking.returnDueAt).getTime() : Date.now();
+    booking.returnDueAt = new Date(baseDue + extraDays * 24 * 60 * 60 * 1000);
+    booking.totalDays += extraDays;
+    booking.totalAmount += extraAmount;
+    booking.extensionRequest.status = 'APPROVED';
+    booking.extensionRequest.respondedAt = new Date();
+    await booking.save();
+
+    await createNotification({
+      io: req.app.get('io'),
+      recipientId: booking.renter,
+      type: 'EXTENSION_APPROVED',
+      title: 'Extension Approved!',
+      message: `Your +${extraDays} day(s) extension for ${booking.listing?.title || 'item'} was approved (₹${extraAmount}).`,
+      link: '/rentals',
+      metadata: { bookingId: booking._id },
+    });
+  } else {
+    booking.extensionRequest.status = 'DECLINED';
+    booking.extensionRequest.respondedAt = new Date();
+    await booking.save();
+
+    await createNotification({
+      io: req.app.get('io'),
+      recipientId: booking.renter,
+      type: 'EXTENSION_DECLINED',
+      title: 'Extension Declined',
+      message: `Host declined extension for ${booking.listing?.title || 'item'}. Please return it using your Return QR Pass.`,
+      link: '/rentals',
+      metadata: { bookingId: booking._id },
+    });
+  }
+
+  return successResponse(res, 200, `Extension ${action === 'APPROVE' ? 'approved' : 'declined'}`, { booking });
+});
+
+export const scanReturnQR = asyncHandler(async (req, res) => {
+  const { returnQrToken, bookingId } = req.body;
+  const booking = await Booking.findOne(
+    returnQrToken ? { returnQrToken } : { _id: bookingId }
+  ).populate('listing', 'title');
+
+  if (!booking) {
+    const err = new Error('Invalid Return QR pass');
+    err.statusCode = 404;
+    throw err;
+  }
+  if (booking.owner.toString() !== req.user.id) {
+    const err = new Error('Only the host can scan the Return QR pass');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (booking.status !== 'ACTIVE') {
+    const err = new Error('Only active rentals can be marked returned via Return QR');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  booking.status = 'COMPLETED';
+  booking.returnedAt = new Date();
+  await booking.save();
+
+  await Listing.findByIdAndUpdate(booking.listing?._id || booking.listing, {
+    status: 'AVAILABLE',
+  });
+
+  await createNotification({
+    io: req.app.get('io'),
+    recipientId: booking.renter,
+    type: 'RETURN_CONFIRMED',
+    title: 'Return Confirmed!',
+    message: `Host scanned your Return QR Pass for ${booking.listing?.title || 'the item'}. Rental completed!`,
+    link: '/rentals',
+    metadata: { bookingId: booking._id },
+  });
+
+  return successResponse(res, 200, 'Return confirmed via Return QR Pass', { booking });
 });

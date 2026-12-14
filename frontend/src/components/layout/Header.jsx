@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, MapPin } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import NotificationBell from './NotificationBell';
 
 export default function Header() {
   const navigate = useNavigate();
@@ -43,14 +44,17 @@ export default function Header() {
         </div>
       </button>
 
-      <button
-        type="button"
-        onClick={() => navigate('/listings/create')}
-        className="inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-3.5 py-2 text-[12px] font-bold text-white cursor-pointer shrink-0"
-      >
-        <Plus size={14} className="text-[#DBFA52]" />
-        Host item
-      </button>
+      <div className="flex items-center gap-2 shrink-0">
+        <NotificationBell />
+        <button
+          type="button"
+          onClick={() => navigate('/listings/create')}
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-3.5 py-2 text-[12px] font-bold text-white cursor-pointer shrink-0"
+        >
+          <Plus size={14} className="text-[#DBFA52]" />
+          Host item
+        </button>
+      </div>
     </header>
   );
 }

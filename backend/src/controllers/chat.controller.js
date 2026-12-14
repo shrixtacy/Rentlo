@@ -7,6 +7,8 @@ import {
   sendMessage,
 } from '../services/chat.service.js';
 import Message from '../models/message.model.js';
+import User from '../models/user.model.js';
+import { createNotification } from '../services/notification.service.js';
 
 export const getConversationsController = asyncHandler(async (req, res) => {
   const conversations = await getConversations(req.user.id);
@@ -16,6 +18,18 @@ export const getConversationsController = asyncHandler(async (req, res) => {
 export const getOrCreateConversationController = asyncHandler(async (req, res) => {
   const { otherUserId, listingId } = req.body;
   const conversation = await getOrCreateConversation(req.user.id, otherUserId, listingId);
+  if (otherUserId && otherUserId !== req.user.id) {
+    const sender = await User.findById(req.user.id).select('name');
+    createNotification({
+      io: req.app.get('io'),
+      recipientId: otherUserId,
+      type: 'CHAT_REQUEST',
+      title: 'New chat request',
+      message: `${sender?.name || 'A renter'} started a chat about your item.`,
+      link: `/messages?conv=${conversation._id}`,
+      metadata: { conversationId: conversation._id, listingId },
+    });
+  }
   return successResponse(res, 200, 'Conversation fetched', { conversation });
 });
 

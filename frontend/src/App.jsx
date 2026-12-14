@@ -18,6 +18,7 @@ const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 const Profile = lazy(() => import('./pages/Profile'));
 const PublicProfile = lazy(() => import('./pages/PublicProfile'));
 const Wallet = lazy(() => import('./pages/Wallet'));
+const Notifications = lazy(() => import('./pages/Notifications'));
 const Login = lazy(() => import('./pages/auth/Login'));
 const Register = lazy(() => import('./pages/auth/Register'));
 const Setup = lazy(() => import('./pages/auth/Setup'));
@@ -148,6 +149,7 @@ function AppRoutes() {
                   <Route path="/messages" element={<Messages />} />
                   <Route path="/leaderboard" element={<Leaderboard />} />
                   <Route path="/wallet" element={<Wallet />} />
+                  <Route path="/notifications" element={<Notifications />} />
                   <Route path="/profile" element={<Profile />} />
                   <Route path="/users/:id" element={<PublicProfile />} />
                   <Route path="/listings/create" element={<CreateListing />} />
