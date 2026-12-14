@@ -1,212 +1,359 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Search } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { useApi } from '../hooks/useApi';
-import ListingGrid from '../components/listings/ListingGrid';
-import ListingCard from '../components/listings/ListingCard';
-import Spinner from '../components/ui/Spinner';
+import {
+  Sparkles,
+  Search,
+  ShieldCheck,
+  MapPin,
+  Star,
+  Trophy,
+  Plus,
+  QrCode,
+  ArrowRight,
+  Flame,
+} from 'lucide-react';
+import api from '../lib/api';
+import NearbyRentalsMap from '../components/map/NearbyRentalsMap';
+import AskRentloAIModal from '../components/ai/AskRentloAIModal';
+import ActiveRentalTimerCard from '../components/bookings/ActiveRentalTimerCard';
 
-const CATEGORIES = [
-  { label: 'Cameras', value: 'cameras', emoji: '📷' },
-  { label: 'Tools', value: 'tools', emoji: '🔧' },
-  { label: 'Bikes', value: 'bikes', emoji: '🚲' },
-  { label: 'Camping', value: 'camping', emoji: '⛺' },
-  { label: 'Electronics', value: 'electronics', emoji: '💻' },
-  { label: 'Sports', value: 'sports', emoji: '⚽' },
-  { label: 'Books', value: 'books', emoji: '📚' },
-  { label: 'Party', value: 'party', emoji: '🎉' },
-  { label: 'Other', value: 'other', emoji: '📦' },
+const CATEGORY_TILES = [
+  { key: 'all', label: 'All', emoji: '✨' },
+  { key: 'headphones', label: 'Audio', emoji: '🎧' },
+  { key: 'cameras', label: 'Cameras', emoji: '📷' },
+  { key: 'party', label: 'Party', emoji: '🎉' },
+  { key: 'tools', label: 'Tools', emoji: '🔧' },
+  { key: 'camping', label: 'Camping', emoji: '⛺' },
+  { key: 'electronics', label: 'Tech', emoji: '💻' },
+  { key: 'bikes', label: 'Bikes', emoji: '🚲' },
 ];
 
 export default function Home() {
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
-  const { get } = useApi();
-
+  const [listings, setListings] = useState([]);
+  const [hotspots, setHotspots] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [nearbyListings, setNearbyListings] = useState([]);
-  const [recentListings, setRecentListings] = useState([]);
-  const [nearbyLoading, setNearbyLoading] = useState(true);
-  const [recentLoading, setRecentLoading] = useState(true);
-  const [stats, setStats] = useState({ activeRentals: 0, listedItems: 0 });
 
   useEffect(() => {
-    const fetchNearby = async () => {
-      setNearbyLoading(true);
+    const loadHomeData = async () => {
+      setLoading(true);
       try {
-        const res = await get('/listings?limit=8');
-        setNearbyListings(res.data?.listings || []);
-      } catch {
-        // silent
+        const [listingsRes, hotspotsRes, bookingsRes, lbRes] = await Promise.all([
+          api.get('/listings?limit=30'),
+          api.get('/listings/hotspots').catch(() => ({ data: { data: { hotspots: [] } } })),
+          api.get('/bookings/my').catch(() => ({ data: { data: { asRenter: [] } } })),
+          api.get('/users/leaderboard').catch(() => ({ data: { data: { leaderboard: [] } } })),
+        ]);
+        setListings(listingsRes.data?.data?.listings || []);
+        setHotspots(hotspotsRes.data?.data?.hotspots || []);
+        setBookings(bookingsRes.data?.data?.asRenter || []);
+        setLeaderboard(lbRes.data?.data?.leaderboard || []);
       } finally {
-        setNearbyLoading(false);
+        setLoading(false);
       }
     };
-
-    const fetchRecent = async () => {
-      setRecentLoading(true);
-      try {
-        const res = await get('/listings?sortBy=newest&limit=6');
-        setRecentListings(res.data?.listings || []);
-      } catch {
-        // silent
-      } finally {
-        setRecentLoading(false);
-      }
-    };
-
-    fetchNearby();
-    fetchRecent();
+    loadHomeData();
   }, []);
 
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    const fetchStats = async () => {
-      try {
-        const res = await get('/bookings/my');
-        const asRenter = res.data?.asRenter || [];
-        const activeRentals = asRenter.filter((b) => ['ACTIVE', 'CONFIRMED', 'APPROVED'].includes(b.status)).length;
-        setStats((prev) => ({ ...prev, activeRentals }));
-      } catch {
-        // silent
+  const featuredBooking = useMemo(
+    () =>
+      bookings.find((b) => b.status === 'ACTIVE') ||
+      bookings.find((b) => b.status === 'CONFIRMED') ||
+      null,
+    [bookings]
+  );
+
+  const filteredListings = useMemo(() => {
+    return listings.filter((item) => {
+      if (activeFilter !== 'all' && item.category !== activeFilter) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return (
+          item.title?.toLowerCase().includes(q) ||
+          item.brand?.toLowerCase().includes(q) ||
+          item.location?.address?.city?.toLowerCase().includes(q)
+        );
       }
-    };
-    fetchStats();
-  }, [isAuthenticated]);
+      return true;
+    });
+  }, [listings, activeFilter, searchQuery]);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/explore?q=${encodeURIComponent(searchQuery.trim())}`);
-    } else {
-      navigate('/explore');
-    }
-  };
-
-  const handleCategoryClick = (category) => {
-    navigate(`/explore?category=${encodeURIComponent(category)}`);
-  };
+  const quickActions = [
+    {
+      label: 'Host Item',
+      sub: 'List & earn',
+      icon: Plus,
+      cardClass: 'bg-[#111311] text-white border-[#111311]',
+      subClass: 'text-white/70',
+      iconBg: 'bg-[#DBFA52] text-[#111311]',
+      onClick: () => navigate('/listings/create'),
+    },
+    {
+      label: 'Scan QR',
+      sub: 'Handover',
+      icon: QrCode,
+      cardClass: 'bg-white text-[#111311] border-[#111311]/8',
+      subClass: 'text-[#6B6E68]',
+      iconBg: 'bg-[#111311] text-[#DBFA52]',
+      onClick: () => navigate('/rentals'),
+    },
+    {
+      label: 'Leaderboard',
+      sub: 'Top lenders',
+      icon: Trophy,
+      cardClass: 'bg-white text-[#111311] border-[#111311]/8',
+      subClass: 'text-[#6B6E68]',
+      iconBg: 'bg-[#F4F4EE] text-[#111311]',
+      onClick: () => navigate('/leaderboard'),
+    },
+  ];
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="p-4 lg:p-6 max-w-6xl mx-auto"
-    >
-      {/* Greeting */}
-      <div className="mb-6">
-        {isAuthenticated && user ? (
-          <h1 className="text-2xl font-extrabold text-dark">
-            Hey {user.name?.split(' ')[0]} 👋
-          </h1>
-        ) : (
-          <h1 className="text-2xl font-extrabold text-dark">Find what you need</h1>
-        )}
-        <p className="text-muted text-sm mt-1">Discover items available to borrow nearby</p>
+    <div className="flex flex-col gap-5 pb-8 min-w-0">
+      {/* 1. Sticky-feel Search + Gemini AI Pill Bar (Swiggy/Blinkit style) */}
+      <div className="flex items-center gap-2 min-w-0">
+        <div className="flex-1 min-w-0 flex items-center gap-2.5 rounded-full bg-white border border-[#111311]/10 px-4 py-2.5 shadow-sm">
+          <Search size={17} className="text-[#6B6E68] shrink-0" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search headphones, cameras, tools..."
+            className="w-full min-w-0 bg-transparent text-[13px] sm:text-[14px] font-medium text-[#111311] placeholder:text-[#6B6E68] focus:outline-none"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setAiModalOpen(true)}
+          className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-4 py-2.5 text-[12px] font-extrabold text-[#DBFA52] shadow-sm active:scale-95 transition-transform cursor-pointer"
+        >
+          <Sparkles size={14} />
+          <span>Rentlo AI</span>
+        </button>
       </div>
 
-      {/* Stats bar (logged in only) */}
-      {isAuthenticated && (
-        <div className="flex gap-3 mb-6">
-          <div className="flex-1 bg-white rounded-2xl border border-gray-100 p-4 shadow-sm">
-            <p className="text-xs text-muted">Active Rentals</p>
-            <p className="text-2xl font-bold text-dark">{stats.activeRentals}</p>
+      {/* 2. Active Rental Countdown Timer / Pending QR Pass */}
+      {featuredBooking && <ActiveRentalTimerCard booking={featuredBooking} />}
+
+      {/* 3. Fluid 3-Action Quick Dock */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        {quickActions.map((act) => {
+          const Icon = act.icon;
+          return (
+            <button
+              key={act.label}
+              type="button"
+              onClick={act.onClick}
+              className={`rounded-[20px] border p-3 sm:p-3.5 shadow-card flex flex-col items-center text-center active:scale-95 transition-transform cursor-pointer min-w-0 ${act.cardClass}`}
+            >
+              <span
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-2xl ${act.iconBg}`}
+              >
+                <Icon size={19} />
+              </span>
+              <span className="mt-2 text-[12px] sm:text-[13px] font-extrabold truncate w-full">
+                {act.label}
+              </span>
+              <span className={`text-[10px] truncate w-full hidden sm:block ${act.subClass}`}>
+                {act.sub}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 4. Fluid Category Icon Rail */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+        {CATEGORY_TILES.map((cat) => {
+          const active = activeFilter === cat.key;
+          return (
+            <button
+              key={cat.key}
+              type="button"
+              onClick={() => setActiveFilter(cat.key)}
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-bold transition-all active:scale-95 cursor-pointer ${
+                active
+                  ? 'bg-[#111311] text-[#DBFA52] shadow-sm'
+                  : 'bg-white text-[#111311] border border-[#111311]/8'
+              }`}
+            >
+              <span>{cat.emoji}</span>
+              <span>{cat.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 5. Blinkit-Style Horizontal "Instant Pickup Near You" Rail */}
+      {filteredListings.length > 0 && (
+        <div className="min-w-0">
+          <div className="flex items-center justify-between mb-2.5">
+            <h2 className="text-[16px] sm:text-[18px] font-extrabold text-[#111311] flex items-center gap-1.5">
+              <Flame size={16} className="text-[#111311]" /> Quick Rent Near You
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate('/explore')}
+              className="text-[12px] font-bold text-[#111311] cursor-pointer"
+            >
+              See all →
+            </button>
           </div>
-          <div className="flex-1 bg-primary/10 rounded-2xl border border-primary/20 p-4">
-            <p className="text-xs text-dark/60">Items Listed</p>
-            <p className="text-2xl font-bold text-dark">{stats.listedItems}</p>
+
+          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+            {filteredListings.slice(0, 6).map((item) => (
+              <div
+                key={`rail-${item._id}`}
+                onClick={() => navigate(`/listings/${item._id}`)}
+                className="w-[172px] sm:w-[196px] shrink-0 rounded-[22px] bg-white border border-[#111311]/8 overflow-hidden shadow-card active:scale-[0.98] transition-transform cursor-pointer flex flex-col justify-between"
+              >
+                <div className="relative h-28 bg-[#EAEBE2]">
+                  <img
+                    src={item.images?.[0]}
+                    alt={item.title}
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute top-2 left-2 rounded-full bg-[#111311]/85 px-2 py-0.5 text-[10px] font-bold text-[#DBFA52]">
+                    AI {item.aiConditionReport?.score || 95}%
+                  </span>
+                </div>
+                <div className="p-3 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div className="text-[13px] font-bold text-[#111311] line-clamp-2 leading-snug">
+                      {item.title}
+                    </div>
+                    <div className="mt-1 text-[10px] text-[#6B6E68] truncate flex items-center gap-1">
+                      <MapPin size={10} /> {item.location?.address?.city || 'Nearby'}
+                    </div>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between">
+                    <span className="text-[14px] font-extrabold text-[#111311]">
+                      ₹{item.pricePerDay}
+                      <span className="text-[10px] font-normal text-[#6B6E68]">/d</span>
+                    </span>
+                    <span className="rounded-full bg-[#DBFA52] px-2.5 py-1 text-[10px] font-extrabold text-[#111311]">
+                      Rent
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Hero search */}
-      <form onSubmit={handleSearch} className="relative mb-6">
-        <div className="flex items-center bg-white rounded-full border border-gray-200 shadow-sm px-5 py-3.5 gap-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all">
-          <Search size={20} className="text-muted flex-shrink-0" />
-          <input
-            type="text"
-            placeholder="What do you want to borrow?"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1 outline-none bg-transparent text-dark placeholder:text-muted text-base"
-          />
+      {/* 6. Live Rentals & Hotspots Map */}
+      <NearbyRentalsMap listings={listings} hotspots={hotspots} />
+
+      {/* 7. All Gear Nearby Grid */}
+      <div className="min-w-0">
+        <div className="flex items-center justify-between mb-2.5">
+          <h2 className="text-[16px] sm:text-[18px] font-extrabold text-[#111311]">
+            {loading ? 'Loading gear...' : `All gear nearby (${filteredListings.length})`}
+          </h2>
           <button
-            type="submit"
-            className="bg-primary text-dark font-semibold text-sm px-5 py-2 rounded-full hover:bg-primary/90 transition-all flex-shrink-0"
+            type="button"
+            onClick={() => navigate('/explore')}
+            className="text-[12px] font-bold text-[#111311] cursor-pointer"
           >
-            Search
+            Explore →
           </button>
         </div>
-      </form>
 
-      {/* Category chips */}
-      <div className="flex gap-2 overflow-x-auto pb-2 mb-8 scrollbar-hide">
-        {CATEGORIES.map(({ label, value, emoji }) => (
-          <button
-            key={value}
-            onClick={() => handleCategoryClick(value)}
-            className="flex-shrink-0 flex items-center gap-1.5 bg-white border border-gray-200 rounded-full px-4 py-2 text-sm font-medium text-dark hover:border-primary hover:bg-primary/10 transition-all duration-200"
-          >
-            <span>{emoji}</span>
-            <span>{label}</span>
-          </button>
-        ))}
+        <div className="grid gap-3 md:grid-cols-2 min-w-0">
+          {filteredListings.map((item) => (
+            <div
+              key={item._id}
+              onClick={() => navigate(`/listings/${item._id}`)}
+              className="w-full min-w-0 overflow-hidden rounded-[22px] bg-white border border-[#111311]/8 p-4 shadow-card cursor-pointer active:scale-[0.99] transition-transform flex flex-col justify-between"
+            >
+              <div className="flex items-start justify-between gap-2.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <img
+                    src={item.images?.[0]}
+                    alt={item.title}
+                    className="h-14 w-14 rounded-[14px] object-cover shrink-0 bg-[#F4F4EE]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[14px] sm:text-[15px] font-bold text-[#111311] truncate">
+                      {item.title}
+                    </h3>
+                    <p className="text-[12px] text-[#6B6E68] truncate">
+                      {item.location?.address?.full || item.location?.address?.city || 'Nearby'}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-[16px] sm:text-[18px] font-extrabold text-[#111311]">
+                    ₹{item.pricePerDay}
+                  </div>
+                  <div className="text-[10px] text-[#6B6E68]">/ day</div>
+                </div>
+              </div>
+
+              <div className="mt-3.5 pt-3 border-t border-[#111311]/6 flex items-center justify-between gap-2 text-[12px] min-w-0">
+                <div className="flex items-center gap-2 text-[#6B6E68] min-w-0 truncate">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#111311] shrink-0">
+                    <ShieldCheck size={13} className="text-[#16A34A]" />
+                    AI {item.aiConditionReport?.score || 95}%
+                  </span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-0.5 shrink-0">
+                    <Star size={11} className="fill-[#111311] text-[#111311]" /> {item.avgRating || 5.0}
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 font-bold text-[#111311] shrink-0">
+                  Rent <ArrowRight size={12} />
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
-      {/* Nearby listings */}
-      <section className="mb-10">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-dark">Nearby Listings</h2>
-          <button
-            onClick={() => navigate('/explore')}
-            className="text-sm text-muted hover:text-dark transition-colors font-medium"
-          >
-            See all
-          </button>
-        </div>
-        {nearbyLoading ? (
-          <ListingGrid loading={true} />
-        ) : nearbyListings.length === 0 ? (
-          <div className="text-center py-12 text-muted">
-            <p className="text-4xl mb-3">📦</p>
-            <p className="font-medium">No listings yet</p>
-            <p className="text-sm mt-1">Be the first to list something!</p>
+      {/* 8. Top Lenders Strip */}
+      {leaderboard.length > 0 && (
+        <div className="rounded-[24px] bg-[#111311] p-4 sm:p-5 text-white shadow-pill min-w-0">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Trophy size={16} className="text-[#DBFA52]" />
+              <h2 className="text-[15px] font-extrabold">Top Lenders Around You</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/leaderboard')}
+              className="text-[12px] font-bold text-[#DBFA52] cursor-pointer"
+            >
+              View all →
+            </button>
           </div>
-        ) : (
-          <ListingGrid listings={nearbyListings} />
-        )}
-      </section>
-
-      {/* Recently added — horizontal scroll */}
-      <section>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-dark">Recently Added</h2>
-          <button
-            onClick={() => navigate('/explore?sortBy=newest')}
-            className="text-sm text-muted hover:text-dark transition-colors font-medium"
-          >
-            See all
-          </button>
-        </div>
-        {recentLoading ? (
-          <div className="flex justify-center py-8">
-            <Spinner />
-          </div>
-        ) : recentListings.length === 0 ? (
-          <p className="text-muted text-sm">Nothing new yet.</p>
-        ) : (
-          <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-            {recentListings.map((listing) => (
-              <div key={listing._id} className="flex-shrink-0 w-56">
-                <ListingCard listing={listing} />
+          <div className="grid gap-2 sm:grid-cols-3">
+            {leaderboard.slice(0, 3).map((person, idx) => (
+              <div
+                key={person._id}
+                onClick={() => navigate('/leaderboard')}
+                className="rounded-[16px] bg-white/8 border border-white/10 p-3 flex items-center justify-between gap-2 cursor-pointer min-w-0"
+              >
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold text-[#DBFA52]">#{idx + 1} Lender</div>
+                  <div className="text-[13px] font-bold truncate">{person.name}</div>
+                  <div className="text-[11px] text-white/60">{person.itemsLentCount || 0} lent</div>
+                </div>
+                <span className="rounded-full bg-[#DBFA52] px-2.5 py-1 text-[11px] font-extrabold text-[#111311] shrink-0">
+                  {person.rentalPoints || 0} pts
+                </span>
               </div>
             ))}
           </div>
-        )}
-      </section>
-    </motion.div>
+        </div>
+      )}
+
+      <AskRentloAIModal isOpen={aiModalOpen} onClose={() => setAiModalOpen(false)} />
+    </div>
   );
 }

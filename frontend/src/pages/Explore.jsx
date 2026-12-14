@@ -1,296 +1,171 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { useApi } from '../hooks/useApi';
-import ListingGrid from '../components/listings/ListingGrid';
-import Button from '../components/ui/Button';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Search, Sparkles, ShieldCheck, MapPin, Star } from 'lucide-react';
+import api from '../lib/api';
+import AskRentloAIModal from '../components/ai/AskRentloAIModal';
 
 const CATEGORIES = [
-  { label: 'All', value: '' },
-  { label: '📷 Cameras', value: 'cameras' },
-  { label: '🔧 Tools', value: 'tools' },
-  { label: '🚲 Bikes', value: 'bikes' },
-  { label: '⛺ Camping', value: 'camping' },
-  { label: '💻 Electronics', value: 'electronics' },
-  { label: '⚽ Sports', value: 'sports' },
-  { label: '📚 Books', value: 'books' },
-  { label: '🎉 Party', value: 'party' },
-  { label: '📦 Other', value: 'other' },
+  { key: '', label: 'All' },
+  { key: 'headphones', label: 'Headphones' },
+  { key: 'cameras', label: 'Cameras' },
+  { key: 'party', label: 'Party & Audio' },
+  { key: 'tools', label: 'Power Tools' },
+  { key: 'camping', label: 'Camping' },
+  { key: 'electronics', label: 'Electronics' },
 ];
-
-const SORT_OPTIONS = [
-  { label: 'Newest', value: 'newest' },
-  { label: 'Price: Low → High', value: 'price_asc' },
-  { label: 'Price: High → Low', value: 'price_desc' },
-  { label: 'Top Rated', value: 'rating' },
-];
-
-const PAGE_LIMIT = 12;
 
 export default function Explore() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { get } = useApi();
-
+  const navigate = useNavigate();
   const [listings, setListings] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [fetchLoading, setFetchLoading] = useState(false);
-  const [loadMoreLoading, setLoadMoreLoading] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [sortBy, setSortBy] = useState('createdAt');
+  const [aiOpen, setAiOpen] = useState(false);
 
-  // Controlled filter state from URL
-  const [q, setQ] = useState(searchParams.get('q') || '');
-  const [category, setCategory] = useState(searchParams.get('category') || '');
-  const [minPrice, setMinPrice] = useState(searchParams.get('minPrice') || '');
-  const [maxPrice, setMaxPrice] = useState(searchParams.get('maxPrice') || '');
-  const [sortBy, setSortBy] = useState(searchParams.get('sortBy') || 'newest');
-
-  const buildParams = useCallback(
-    (overrides = {}) => {
-      const p = {
-        q: overrides.q !== undefined ? overrides.q : q,
-        category: overrides.category !== undefined ? overrides.category : category,
-        minPrice: overrides.minPrice !== undefined ? overrides.minPrice : minPrice,
-        maxPrice: overrides.maxPrice !== undefined ? overrides.maxPrice : maxPrice,
-        sortBy: overrides.sortBy !== undefined ? overrides.sortBy : sortBy,
-        page: overrides.page !== undefined ? overrides.page : 1,
-        limit: PAGE_LIMIT,
-      };
-      return p;
-    },
-    [q, category, minPrice, maxPrice, sortBy]
-  );
-
-  const fetchListings = useCallback(
-    async (params, append = false) => {
-      if (append) setLoadMoreLoading(true);
-      else setFetchLoading(true);
-
-      try {
-        const query = new URLSearchParams();
-        Object.entries(params).forEach(([k, v]) => { if (v !== '' && v !== undefined) query.set(k, v); });
-        const res = await get(`/listings?${query.toString()}`);
-        const data = res.data?.listings || [];
-        const totalCount = res.data?.total || 0;
-        setTotal(totalCount);
-        if (append) {
-          setListings((prev) => [...prev, ...data]);
-        } else {
-          setListings(data);
-        }
-      } catch {
-        // silent
-      } finally {
-        setFetchLoading(false);
-        setLoadMoreLoading(false);
-      }
-    },
-    [get]
-  );
-
-  // Initial fetch + URL sync
   useEffect(() => {
-    const initQ = searchParams.get('q') || '';
-    const initCat = searchParams.get('category') || '';
-    const initMin = searchParams.get('minPrice') || '';
-    const initMax = searchParams.get('maxPrice') || '';
-    const initSort = searchParams.get('sortBy') || 'newest';
-
-    setQ(initQ);
-    setCategory(initCat);
-    setMinPrice(initMin);
-    setMaxPrice(initMax);
-    setSortBy(initSort);
-    setPage(1);
-
-    fetchListings({ q: initQ, category: initCat, minPrice: initMin, maxPrice: initMax, sortBy: initSort, page: 1, limit: PAGE_LIMIT });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const applyFilters = (overrides = {}) => {
-    const params = buildParams(overrides);
-    setPage(1);
-
-    // Update URL
-    const urlParams = {};
-    if (params.q) urlParams.q = params.q;
-    if (params.category) urlParams.category = params.category;
-    if (params.minPrice) urlParams.minPrice = params.minPrice;
-    if (params.maxPrice) urlParams.maxPrice = params.maxPrice;
-    if (params.sortBy && params.sortBy !== 'newest') urlParams.sortBy = params.sortBy;
-    setSearchParams(urlParams);
-
-    fetchListings(params);
-  };
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    applyFilters();
-  };
-
-  const handleCategoryClick = (val) => {
-    setCategory(val);
-    applyFilters({ category: val });
-  };
-
-  const handleSortChange = (val) => {
-    setSortBy(val);
-    applyFilters({ sortBy: val });
-  };
-
-  const handleLoadMore = () => {
-    const nextPage = page + 1;
-    setPage(nextPage);
-    fetchListings(buildParams({ page: nextPage }), true);
-  };
-
-  const clearFilters = () => {
-    setQ('');
-    setCategory('');
-    setMinPrice('');
-    setMaxPrice('');
-    setSortBy('newest');
-    setSearchParams({});
-    fetchListings({ q: '', category: '', minPrice: '', maxPrice: '', sortBy: 'newest', page: 1, limit: PAGE_LIMIT });
-  };
-
-  const hasFilters = q || category || minPrice || maxPrice || sortBy !== 'newest';
+    const fetchListings = async () => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({ limit: '40', sort: sortBy });
+        if (category) params.set('category', category);
+        if (query.trim()) params.set('q', query.trim());
+        const res = await api.get(`/listings?${params.toString()}`);
+        setListings(res.data?.data?.listings || []);
+      } finally {
+        setLoading(false);
+      }
+    };
+    const t = setTimeout(fetchListings, 250);
+    return () => clearTimeout(t);
+  }, [category, query, sortBy]);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="p-4 lg:p-6 max-w-6xl mx-auto"
-    >
-      <h1 className="text-2xl font-extrabold text-dark mb-4">Explore</h1>
+    <div className="flex flex-col gap-5 pb-6">
+      <div>
+        <h1 className="text-[28px] sm:text-[34px] font-extrabold tracking-tight text-[#111311]">
+          Explore Gear
+        </h1>
+        <p className="text-[13px] text-[#6B6E68]">
+          Verified gear near you — check AI condition scores, chat, or hop on a video call.
+        </p>
+      </div>
 
-      {/* Search bar */}
-      <form onSubmit={handleSearch} className="flex gap-2 mb-4">
-        <div className="flex-1 flex items-center bg-white rounded-full border border-gray-200 px-4 py-2.5 gap-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all">
-          <Search size={18} className="text-muted flex-shrink-0" />
+      <div className="flex flex-col sm:flex-row gap-2.5">
+        <div className="flex-1 flex items-center gap-2.5 rounded-full bg-white border border-[#111311]/10 px-4 py-2.5 shadow-sm">
+          <Search size={17} className="text-[#6B6E68]" />
           <input
             type="text"
-            placeholder="Search listings..."
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="flex-1 outline-none bg-transparent text-dark placeholder:text-muted text-sm"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search JBL headphones, Sony camera, drill..."
+            className="w-full bg-transparent text-[14px] text-[#111311] placeholder:text-[#6B6E68] focus:outline-none"
           />
-          {q && (
-            <button type="button" onClick={() => { setQ(''); applyFilters({ q: '' }); }}>
-              <X size={16} className="text-muted hover:text-dark" />
-            </button>
-          )}
         </div>
         <button
           type="button"
-          onClick={() => setShowFilters(!showFilters)}
-          className={`p-2.5 rounded-full border transition-all ${showFilters ? 'bg-primary border-primary text-dark' : 'bg-white border-gray-200 text-muted hover:border-gray-300'}`}
-          aria-label="Filters"
+          onClick={() => setAiOpen(true)}
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#111311] px-4 py-2.5 text-[13px] font-bold text-white cursor-pointer shrink-0"
         >
-          <SlidersHorizontal size={20} />
+          <Sparkles size={15} className="text-[#DBFA52]" />
+          Ask Rentlo AI
         </button>
-        <Button type="submit" variant="primary" className="rounded-full px-5">
-          Go
-        </Button>
-      </form>
-
-      {/* Category chips */}
-      <div className="flex gap-2 overflow-x-auto pb-2 mb-4 scrollbar-hide">
-        {CATEGORIES.map(({ label, value }) => (
-          <button
-            key={value}
-            onClick={() => handleCategoryClick(value)}
-            className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-200 border ${
-              category === value
-                ? 'bg-primary text-dark border-primary'
-                : 'bg-white border-gray-200 text-muted hover:border-primary/50'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
       </div>
 
-      {/* Expanded filters */}
-      {showFilters && (
-        <div className="bg-white rounded-2xl border border-gray-100 p-4 mb-4 flex flex-wrap gap-4">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted">Min Price (₹/day)</label>
-            <input
-              type="number"
-              placeholder="0"
-              value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
-              min="0"
-              className="rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-primary w-32"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted">Max Price (₹/day)</label>
-            <input
-              type="number"
-              placeholder="Any"
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
-              min="0"
-              className="rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-primary w-32"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-muted">Sort By</label>
-            <select
-              value={sortBy}
-              onChange={(e) => handleSortChange(e.target.value)}
-              className="rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-primary bg-white"
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.key || 'all'}
+              type="button"
+              onClick={() => setCategory(c.key)}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer ${
+                category === c.key
+                  ? 'bg-[#111311] text-white'
+                  : 'bg-white text-[#111311] border border-[#111311]/8'
+              }`}
             >
-              {SORT_OPTIONS.map(({ label, value }) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-end gap-2">
-            <Button variant="primary" size="sm" onClick={() => applyFilters()}>Apply</Button>
-            {hasFilters && (
-              <Button variant="ghost" size="sm" onClick={clearFilters}>Clear</Button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Results count */}
-      {!fetchLoading && (
-        <p className="text-sm text-muted mb-4">
-          {total} listing{total !== 1 ? 's' : ''} found
-        </p>
-      )}
-
-      {/* Listings grid */}
-      <ListingGrid listings={listings} loading={fetchLoading} />
-
-      {/* Load more */}
-      {!fetchLoading && listings.length < total && (
-        <div className="flex justify-center mt-8">
-          <Button variant="secondary" loading={loadMoreLoading} onClick={handleLoadMore}>
-            Load More
-          </Button>
-        </div>
-      )}
-
-      {/* Empty state */}
-      {!fetchLoading && listings.length === 0 && (
-        <div className="text-center py-16 text-muted">
-          <p className="text-5xl mb-4">🔍</p>
-          <p className="font-semibold text-dark text-lg">No listings found</p>
-          <p className="text-sm mt-2">Try adjusting your filters or search term.</p>
-          {hasFilters && (
-            <button onClick={clearFilters} className="mt-4 text-sm text-primary font-semibold hover:underline">
-              Clear all filters
+              {c.label}
             </button>
-          )}
+          ))}
+        </div>
+
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="rounded-full bg-white border border-[#111311]/10 px-3.5 py-1.5 text-[12px] font-semibold text-[#111311] focus:outline-none"
+        >
+          <option value="-createdAt">Newest first</option>
+          <option value="pricePerDay">Cheapest first</option>
+          <option value="-avgRating">Top rated</option>
+        </select>
+      </div>
+
+      {loading ? (
+        <div className="rounded-[24px] bg-white p-8 text-center text-[14px] text-[#6B6E68]">
+          Loading listings...
+        </div>
+      ) : listings.length === 0 ? (
+        <div className="rounded-[24px] bg-white p-8 text-center text-[14px] text-[#6B6E68]">
+          No items match your search. Try asking Rentlo AI or host the first item!
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {listings.map((item) => (
+            <div
+              key={item._id}
+              onClick={() => navigate(`/listings/${item._id}`)}
+              className="rounded-[24px] bg-white border border-[#111311]/8 overflow-hidden shadow-card cursor-pointer transition-transform hover:-translate-y-0.5 flex flex-col"
+            >
+              <div className="relative h-44 bg-[#EAEBE2]">
+                <img src={item.images?.[0]} alt={item.title} className="h-full w-full object-cover" />
+                <span className="absolute top-3 left-3 rounded-full bg-[#111311]/85 backdrop-blur px-2.5 py-1 text-[10px] font-bold text-[#DBFA52]">
+                  AI {item.aiConditionReport?.score || 95}%
+                </span>
+              </div>
+              <div className="p-4 flex-1 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between text-[11px] text-[#6B6E68]">
+                    <span className="flex items-center gap-1 truncate">
+                      <MapPin size={11} /> {item.location?.address?.city || 'Nearby'}
+                    </span>
+                    <span className="flex items-center gap-0.5 font-bold text-[#111311]">
+                      <Star size={11} className="fill-[#111311]" /> {item.avgRating || 5.0}
+                    </span>
+                  </div>
+                  <h3 className="mt-1.5 text-[16px] font-bold text-[#111311] leading-snug">
+                    {item.title}
+                  </h3>
+                  {item.useCases?.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {item.useCases.slice(0, 3).map((uc) => (
+                        <span
+                          key={uc}
+                          className="rounded-full bg-[#F4F4EE] px-2 py-0.5 text-[10px] font-semibold text-[#6B6E68]"
+                        >
+                          {uc}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-[#111311]/6 flex items-center justify-between">
+                  <div>
+                    <span className="text-[18px] font-extrabold text-[#111311]">₹{item.pricePerDay}</span>
+                    <span className="text-[11px] text-[#6B6E68]"> / day</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#DBFA52] px-3 py-1 text-[11px] font-bold text-[#111311]">
+                    <ShieldCheck size={12} /> Inspect
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       )}
-    </motion.div>
+
+      <AskRentloAIModal isOpen={aiOpen} onClose={() => setAiOpen(false)} />
+    </div>
   );
 }
