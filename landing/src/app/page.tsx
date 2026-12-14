@@ -273,8 +273,8 @@ export default function LandingHomePage() {
             <div className="absolute inset-0 bg-[radial-gradient(55%_62%_at_50%_100%,#f3ffc2_0%,#dbfa52_20%,#7fa618_42%,#214417_68%,#0b160c_92%,transparent_98%)]" />
           </div>
           <div
-            className="absolute inset-x-0 bottom-0 h-[22svh] bg-[linear-gradient(180deg,rgba(244,244,238,0)_0%,rgba(244,244,238,0.25)_45%,var(--bg-app)_100%)]"
-            style={{ opacity: 'clamp(0, (var(--form) - 0.65) * 2.8, 1)' }}
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[12svh] bg-[linear-gradient(180deg,rgba(244,244,238,0)_0%,var(--bg-app)_100%)]"
+            style={{ opacity: 'clamp(0, (var(--form) - 0.92) * 12, 1)' }}
           />
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5 pb-[6svh] text-center text-white">
             <div
