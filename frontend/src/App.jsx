@@ -3,11 +3,15 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
 import Layout from './components/layout/Layout';
+import PwaInstallBanner from './components/layout/PwaInstallBanner';
 import Home from './pages/Home';
 import Explore from './pages/Explore';
 import Rentals from './pages/Rentals';
 import Messages from './pages/Messages';
+import Leaderboard from './pages/Leaderboard';
 import Profile from './pages/Profile';
+import PublicProfile from './pages/PublicProfile';
+import Wallet from './pages/Wallet';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import Setup from './pages/auth/Setup';
@@ -19,7 +23,7 @@ function ProtectedRoute({ children }) {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F4EE]">
         <Spinner />
       </div>
     );
@@ -28,22 +32,12 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-// Minimal stub for edit listing
-function EditListingStub() {
-  return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold text-dark">Edit Listing</h1>
-      <p className="text-muted mt-2">Coming soon.</p>
-    </div>
-  );
-}
-
 function AppRoutes() {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F4EE]">
         <Spinner />
       </div>
     );
@@ -51,11 +45,9 @@ function AppRoutes() {
 
   return (
     <Routes>
-      {/* Public auth routes */}
       <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <Login />} />
       <Route path="/register" element={isAuthenticated ? <Navigate to="/" replace /> : <Register />} />
 
-      {/* Protected setup route (outside Layout) */}
       <Route
         path="/setup"
         element={
@@ -65,7 +57,19 @@ function AppRoutes() {
         }
       />
 
-      {/* Public listing detail (no ProtectedRoute) */}
+      <Route
+        path="/listings/create"
+        element={
+          <ProtectedRoute>
+            <SocketProvider>
+              <Layout>
+                <CreateListing />
+              </Layout>
+            </SocketProvider>
+          </ProtectedRoute>
+        }
+      />
+
       <Route
         path="/listings/:id"
         element={
@@ -77,7 +81,6 @@ function AppRoutes() {
         }
       />
 
-      {/* Protected app routes inside layout */}
       <Route
         path="/*"
         element={
@@ -89,9 +92,11 @@ function AppRoutes() {
                   <Route path="/explore" element={<Explore />} />
                   <Route path="/rentals" element={<Rentals />} />
                   <Route path="/messages" element={<Messages />} />
+                  <Route path="/leaderboard" element={<Leaderboard />} />
+                  <Route path="/wallet" element={<Wallet />} />
                   <Route path="/profile" element={<Profile />} />
+                  <Route path="/users/:id" element={<PublicProfile />} />
                   <Route path="/listings/create" element={<CreateListing />} />
-                  <Route path="/listings/:id/edit" element={<EditListingStub />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Layout>
@@ -107,6 +112,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <PwaInstallBanner />
         <AppRoutes />
       </AuthProvider>
     </BrowserRouter>

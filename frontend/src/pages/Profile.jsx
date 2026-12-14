@@ -1,357 +1,408 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { Camera, Edit2, Check, X, LogOut, Shield, FileText } from 'lucide-react';
+import {
+  ShieldCheck,
+  LogOut,
+  Trophy,
+  Package,
+  Star,
+  Save,
+  Wallet,
+  CreditCard,
+  Settings,
+  Pencil,
+  MapPin,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useApi } from '../hooks/useApi';
 import api from '../lib/api';
-import Avatar from '../components/ui/Avatar';
-import Badge from '../components/ui/Badge';
-import Button from '../components/ui/Button';
-import Input from '../components/ui/Input';
-import ListingGrid from '../components/listings/ListingGrid';
-import Spinner from '../components/ui/Spinner';
-
-const KYC_DOC_TYPES = [
-  { value: 'AADHAAR', label: 'Aadhaar Card' },
-  { value: 'DRIVING_LICENSE', label: 'Driving License' },
-  { value: 'PASSPORT', label: 'Passport' },
-];
+import LocationPicker from '../components/map/LocationPicker';
 
 export default function Profile() {
   const navigate = useNavigate();
   const { user, updateUser, logout } = useAuth();
-  const { patch, post, loading } = useApi();
 
-  // Edit mode
-  const [editing, setEditing] = useState(false);
-  const [editName, setEditName] = useState(user?.name || '');
-  const [editPhone, setEditPhone] = useState(user?.phone || '');
-  const [editCity, setEditCity] = useState(user?.address?.city || '');
-  const [editState, setEditState] = useState(user?.address?.state || '');
-  const [editPincode, setEditPincode] = useState(user?.address?.pincode || '');
-  const [saveLoading, setSaveLoading] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [payoutModal, setPayoutModal] = useState(false);
 
-  // Avatar
-  const avatarRef = useRef(null);
-  const [avatarLoading, setAvatarLoading] = useState(false);
+  const [name, setName] = useState(user?.name || '');
+  const [bio, setBio] = useState(user?.bio || '');
+  const [city, setCity] = useState(user?.address?.city || '');
+  const [stateName, setStateName] = useState(user?.address?.state || '');
+  const [pincode, setPincode] = useState(user?.address?.pincode || '');
+  const [fullAddress, setFullAddress] = useState(user?.address?.full || '');
+  const [coords, setCoords] = useState(user?.location?.coordinates || [77.6412, 12.9718]);
 
-  // KYC
-  const [docType, setDocType] = useState('');
-  const [docNumber, setDocNumber] = useState('');
-  const [kycFile, setKycFile] = useState(null);
-  const [kycLoading, setKycLoading] = useState(false);
-  const kycFileRef = useRef(null);
+  const [upiId, setUpiId] = useState(user?.payoutMethods?.upiId || '');
+  const [bankName, setBankName] = useState(user?.payoutMethods?.bankAccount?.bankName || '');
+  const [accountNumber, setAccountNumber] = useState(
+    user?.payoutMethods?.bankAccount?.accountNumber || ''
+  );
+  const [ifsc, setIfsc] = useState(user?.payoutMethods?.bankAccount?.ifsc || '');
 
-  // My listings
   const [myListings, setMyListings] = useState([]);
-  const [listingsLoading, setListingsLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const isImageAvatar =
+    typeof user?.avatar === 'string' &&
+    (user.avatar.startsWith('http') || user.avatar.startsWith('data:'));
 
   useEffect(() => {
-    const fetchMyListings = async () => {
-      setListingsLoading(true);
-      try {
-        const res = await api.get('/listings?owner=me');
-        setMyListings(res.data?.data?.listings || res.data?.listings || []);
-      } catch {
-        // silent
-      } finally {
-        setListingsLoading(false);
-      }
-    };
-    fetchMyListings();
+    api
+      .get('/auth/me')
+      .then((res) => {
+        const u = res.data?.data?.user;
+        if (u) {
+          updateUser(u);
+          setName(u.name || '');
+          setBio(u.bio || '');
+          setCity(u.address?.city || '');
+          setStateName(u.address?.state || '');
+          setPincode(u.address?.pincode || '');
+          setFullAddress(u.address?.full || '');
+          if (u.location?.coordinates?.length === 2) setCoords(u.location.coordinates);
+          setUpiId(u.payoutMethods?.upiId || '');
+          setBankName(u.payoutMethods?.bankAccount?.bankName || '');
+          setAccountNumber(u.payoutMethods?.bankAccount?.accountNumber || '');
+          setIfsc(u.payoutMethods?.bankAccount?.ifsc || '');
+        }
+      })
+      .catch(() => {});
+
+    api
+      .get('/users/listings')
+      .then((res) => setMyListings(res.data?.data?.listings || []))
+      .catch(() => {});
   }, []);
 
-  const handleAvatarChange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    setAvatarLoading(true);
-    try {
-      const form = new FormData();
-      form.append('avatar', file);
-      const res = await api.post('/users/avatar', form);
-      updateUser({ avatar: res.data.data.avatarUrl });
-      toast.success('Photo updated!');
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to upload photo');
-    } finally {
-      setAvatarLoading(false);
-    }
-  };
-
-  const handleSaveProfile = async () => {
-    setSaveLoading(true);
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setSaving(true);
     try {
       const res = await api.patch('/users/profile', {
-        name: editName,
-        phone: editPhone,
-        address: { city: editCity, state: editState, pincode: editPincode },
+        name,
+        bio,
+        address: { city, state: stateName, pincode, full: fullAddress },
+        location: { type: 'Point', coordinates: coords },
       });
-      updateUser(res.data.data.user);
-      toast.success('Profile updated!');
-      setEditing(false);
+      if (res.data?.data?.user) updateUser(res.data.data.user);
+      setEditMode(false);
+      toast.success('Profile & location saved!');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Update failed');
+      toast.error(err.response?.data?.message || 'Failed to update profile');
     } finally {
-      setSaveLoading(false);
+      setSaving(false);
     }
   };
 
-  const handleKycSubmit = async (e) => {
+  const handleSavePayoutMethods = async (e) => {
     e.preventDefault();
-    if (!docType) { toast.error('Select document type'); return; }
-    if (!docNumber.trim()) { toast.error('Enter document number'); return; }
-    if (!kycFile) { toast.error('Upload a document photo'); return; }
-    setKycLoading(true);
+    setSaving(true);
     try {
-      const form = new FormData();
-      form.append('documentType', docType);
-      form.append('documentNumber', docNumber);
-      form.append('file', kycFile);
-      const res = await api.post('/users/kyc/upload', form);
-      updateUser({ kycStatus: res.data.data.kycStatus });
-      toast.success('KYC submitted for verification!');
+      const res = await api.patch('/wallet/payout-methods', {
+        upiId: upiId.trim(),
+        bankAccount: {
+          accountHolder: name,
+          bankName: bankName.trim(),
+          accountNumber: accountNumber.trim(),
+          ifsc: ifsc.trim().toUpperCase(),
+        },
+      });
+      updateUser({ payoutMethods: res.data?.data?.payoutMethods });
+      setPayoutModal(false);
+      toast.success('Payout methods saved!');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'KYC upload failed');
+      toast.error(err.response?.data?.message || 'Failed to save payout methods');
     } finally {
-      setKycLoading(false);
+      setSaving(false);
     }
   };
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
-  const startEdit = () => {
-    setEditName(user?.name || '');
-    setEditPhone(user?.phone || '');
-    setEditCity(user?.address?.city || '');
-    setEditState(user?.address?.state || '');
-    setEditPincode(user?.address?.pincode || '');
-    setEditing(true);
-  };
-
-  const cancelEdit = () => setEditing(false);
-
-  if (!user) {
-    return <div className="flex justify-center py-16"><Spinner /></div>;
-  }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className="p-4 lg:p-6 max-w-3xl mx-auto"
-    >
-      {/* Profile card */}
-      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 mb-6">
-        {/* Avatar + name */}
-        <div className="flex items-start gap-4 mb-6">
-          <div className="relative">
-            {avatarLoading ? (
-              <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center">
-                <Spinner />
-              </div>
-            ) : (
-              <Avatar src={user.avatar} name={user.name} size="xl" />
-            )}
-            <button
-              onClick={() => avatarRef.current?.click()}
-              className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-primary text-dark flex items-center justify-center hover:bg-primary/90 transition-colors shadow-md"
-              aria-label="Change photo"
-            >
-              <Camera size={14} />
-            </button>
-            <input ref={avatarRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
-          </div>
-
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-bold text-dark">{user.name}</h1>
-              {user.role && (
-                <span className="bg-primary/20 text-dark text-xs font-semibold px-2.5 py-0.5 rounded-full capitalize">
-                  {user.role}
-                </span>
-              )}
-            </div>
-            <p className="text-muted text-sm">{user.email}</p>
-            {user.phone && <p className="text-muted text-sm">{user.phone}</p>}
-            {(user.address?.city || user.address?.state) && (
-              <p className="text-muted text-sm mt-0.5">
-                {[user.address.city, user.address.state].filter(Boolean).join(', ')}
-              </p>
-            )}
-            <div className="flex items-center gap-2 mt-2">
-              <Badge status={user.kycStatus || 'UNVERIFIED'} />
-            </div>
-          </div>
-
-          {!editing && (
-            <button
-              onClick={startEdit}
-              className="p-2 rounded-full hover:bg-gray-100 text-muted hover:text-dark transition-colors flex-shrink-0"
-              aria-label="Edit profile"
-            >
-              <Edit2 size={18} />
-            </button>
+    <div className="max-w-2xl mx-auto flex flex-col gap-5 pb-10">
+      {/* Profile Hero Card */}
+      <div className="rounded-[28px] bg-[#111311] p-6 text-white shadow-pill flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          {isImageAvatar ? (
+            <img
+              src={user.avatar}
+              alt={user?.name}
+              className="h-14 w-14 rounded-full object-cover border-2 border-[#DBFA52] shrink-0"
+            />
+          ) : (
+            <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#DBFA52] text-[18px] font-extrabold text-[#111311] shrink-0">
+              {user?.name?.slice(0, 2).toUpperCase() || 'U'}
+            </span>
           )}
-        </div>
-
-        {/* Edit form */}
-        {editing && (
-          <div className="border-t border-gray-100 pt-5">
-            <h2 className="font-semibold text-dark mb-4">Edit Profile</h2>
-            <div className="flex flex-col gap-4">
-              <Input
-                label="Full Name"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-              />
-              <Input
-                label="Phone"
-                value={editPhone}
-                onChange={(e) => setEditPhone(e.target.value)}
-              />
-              <div className="grid grid-cols-2 gap-4">
-                <Input
-                  label="City"
-                  value={editCity}
-                  onChange={(e) => setEditCity(e.target.value)}
-                />
-                <Input
-                  label="State"
-                  value={editState}
-                  onChange={(e) => setEditState(e.target.value)}
-                />
-              </div>
-              <Input
-                label="Pincode"
-                value={editPincode}
-                onChange={(e) => setEditPincode(e.target.value)}
-              />
-              <div className="flex gap-3">
-                <Button variant="primary" size="md" loading={saveLoading} onClick={handleSaveProfile} className="flex-1">
-                  <Check size={16} />
-                  Save
-                </Button>
-                <Button variant="secondary" size="md" onClick={cancelEdit} className="flex-1">
-                  <X size={16} />
-                  Cancel
-                </Button>
-              </div>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <h1 className="text-[22px] font-extrabold">{user?.name}</h1>
+              <ShieldCheck size={16} className="text-[#DBFA52]" />
             </div>
+            <p className="text-[12px] text-white/70">
+              {user?.userCode ? `ID: ${user.userCode} · ` : ''}
+              {user?.email}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-[#DBFA52] px-3 py-1 text-[12px] font-extrabold text-[#111311] inline-flex items-center gap-1">
+            <Trophy size={13} /> {user?.rentalPoints || 0} pts
+          </span>
+          <span className="rounded-full bg-white/10 px-3 py-1 text-[12px] font-bold inline-flex items-center gap-1">
+            <Star size={12} className="text-[#DBFA52]" /> {user?.avgRating || 5.0}
+          </span>
+        </div>
+      </div>
+
+      {/* 3 Quick Action Buttons: Rentlo Vault (Wallet), Payment Method, Settings */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <button
+          type="button"
+          onClick={() => navigate('/wallet')}
+          className="rounded-[20px] bg-[#111311] text-white p-3.5 shadow-card flex flex-col items-center text-center cursor-pointer active:scale-95 transition-transform"
+        >
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#DBFA52] text-[#111311]">
+            <Wallet size={18} />
+          </span>
+          <span className="mt-2 text-[12px] font-extrabold">Rentlo Vault</span>
+          <span className="text-[11px] text-[#DBFA52] font-bold">
+            ₹{Number(user?.walletBalance || 0).toLocaleString('en-IN')}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setPayoutModal(true)}
+          className="rounded-[20px] bg-white border border-[#111311]/8 p-3.5 shadow-card flex flex-col items-center text-center cursor-pointer active:scale-95 transition-transform"
+        >
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F4F4EE] text-[#111311]">
+            <CreditCard size={18} />
+          </span>
+          <span className="mt-2 text-[12px] font-extrabold text-[#111311]">Payment Method</span>
+          <span className="text-[10px] text-[#6B6E68] truncate w-full">
+            {upiId || (accountNumber ? 'Bank Linked' : 'Add UPI / Bank')}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setEditMode((v) => !v)}
+          className="rounded-[20px] bg-white border border-[#111311]/8 p-3.5 shadow-card flex flex-col items-center text-center cursor-pointer active:scale-95 transition-transform"
+        >
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F4F4EE] text-[#111311]">
+            <Settings size={18} />
+          </span>
+          <span className="mt-2 text-[12px] font-extrabold text-[#111311]">Settings</span>
+          <span className="text-[10px] text-[#6B6E68]">
+            {editMode ? 'Close edit' : 'Edit profile'}
+          </span>
+        </button>
+      </div>
+
+      {/* Profile Display View vs Edit Form */}
+      {!editMode ? (
+        <div className="rounded-[26px] bg-white border border-[#111311]/8 p-5 shadow-card flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[17px] font-extrabold text-[#111311]">Profile Details</h2>
+            <button
+              type="button"
+              onClick={() => setEditMode(true)}
+              className="inline-flex items-center gap-1 rounded-full bg-[#F4F4EE] px-3 py-1.5 text-[11px] font-bold text-[#111311] cursor-pointer"
+            >
+              <Pencil size={12} /> Edit
+            </button>
+          </div>
+          <div className="rounded-[16px] bg-[#F4F4EE] p-3.5 text-[13px] flex flex-col gap-2">
+            <div>
+              <span className="text-[10px] font-bold uppercase text-[#6B6E68] block">Bio</span>
+              <span className="font-medium text-[#111311]">
+                {bio || 'No bio added yet. Tap Edit to introduce yourself.'}
+              </span>
+            </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase text-[#6B6E68] block">Location</span>
+              <span className="font-semibold text-[#111311] inline-flex items-center gap-1">
+                <MapPin size={12} />
+                {[fullAddress, city, stateName, pincode].filter(Boolean).join(', ') || 'Location not set yet'}
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSaveProfile}
+          className="rounded-[26px] bg-white border border-[#111311]/8 p-5 shadow-card flex flex-col gap-4"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-[18px] font-extrabold text-[#111311]">Edit Profile &amp; Location</h2>
+            <button
+              type="button"
+              onClick={() => setEditMode(false)}
+              className="text-[12px] font-bold text-[#6B6E68] cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold uppercase text-[#6B6E68] mb-1">Full Name</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full rounded-[14px] bg-[#F4F4EE] px-4 py-2.5 text-[14px] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold uppercase text-[#6B6E68] mb-1">Bio / Description</label>
+            <textarea
+              rows={2}
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="Tell renters about your gear care and pickup timings..."
+              className="w-full rounded-[14px] bg-[#F4F4EE] px-4 py-2.5 text-[14px] focus:outline-none"
+            />
+          </div>
+
+          <LocationPicker
+            coordinates={coords}
+            city={city}
+            state={stateName}
+            pincode={pincode}
+            fullAddress={fullAddress}
+            height="210px"
+            onChange={(loc) => {
+              setCoords(loc.coordinates);
+              setCity(loc.city);
+              setStateName(loc.state);
+              setPincode(loc.pincode);
+              setFullAddress(loc.fullAddress);
+            }}
+          />
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#DBFA52] py-3 text-[13px] font-extrabold text-[#111311] cursor-pointer"
+          >
+            <Save size={15} /> {saving ? 'Saving...' : 'Save Profile & Location'}
+          </button>
+        </form>
+      )}
+
+      {/* Hosted Listings */}
+      <div className="rounded-[26px] bg-white border border-[#111311]/8 p-5 shadow-card">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-[17px] font-extrabold text-[#111311] flex items-center gap-2">
+            <Package size={16} /> My Hosted Items ({myListings.length})
+          </h2>
+          <button
+            type="button"
+            onClick={() => navigate('/listings/create')}
+            className="rounded-full bg-[#111311] px-3.5 py-1.5 text-[11px] font-bold text-[#DBFA52] cursor-pointer"
+          >
+            + Host Item
+          </button>
+        </div>
+        {myListings.length === 0 ? (
+          <p className="text-[13px] text-[#6B6E68]">You haven&apos;t hosted any items yet.</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {myListings.map((l) => (
+              <div
+                key={l._id}
+                onClick={() => navigate(`/listings/${l._id}`)}
+                className="rounded-[16px] bg-[#F4F4EE] p-3 flex items-center justify-between cursor-pointer"
+              >
+                <span className="text-[13px] font-bold truncate">{l.title}</span>
+                <span className="text-[12px] font-extrabold">₹{l.pricePerDay}/d</span>
+              </div>
+            ))}
           </div>
         )}
       </div>
 
-      {/* KYC section */}
-      {user.kycStatus === 'UNVERIFIED' && (
-        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 mb-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Shield size={18} className="text-primary" />
-            <h2 className="font-bold text-dark">Verify Your Identity</h2>
-          </div>
-          <p className="text-muted text-sm mb-4">KYC verification unlocks higher booking limits and builds trust.</p>
-          <form onSubmit={handleKycSubmit} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium text-dark">Document Type</label>
-              <select
-                value={docType}
-                onChange={(e) => setDocType(e.target.value)}
-                className="rounded-2xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-primary bg-white"
-              >
-                <option value="">Select document</option>
-                {KYC_DOC_TYPES.map((d) => (
-                  <option key={d.value} value={d.value}>{d.label}</option>
-                ))}
-              </select>
-            </div>
-            <Input
-              label="Document Number"
-              placeholder="Enter document number"
-              value={docNumber}
-              onChange={(e) => setDocNumber(e.target.value)}
-            />
-            <div className="flex flex-col gap-1">
-              <label className="text-sm font-medium text-dark">Upload Document Photo</label>
-              <label
-                className="flex items-center gap-3 border-2 border-dashed border-primary/40 rounded-2xl p-4 cursor-pointer hover:border-primary hover:bg-primary/5 transition-all"
-              >
-                <FileText size={20} className="text-muted" />
-                <div>
-                  <p className="text-sm font-medium text-dark">{kycFile ? kycFile.name : 'Click to upload'}</p>
-                  <p className="text-xs text-muted">JPG, PNG or PDF</p>
-                </div>
-                <input
-                  ref={kycFileRef}
-                  type="file"
-                  accept="image/*,.pdf"
-                  className="hidden"
-                  onChange={(e) => setKycFile(e.target.files[0])}
-                />
+      <button
+        type="button"
+        onClick={() => {
+          logout();
+          navigate('/login');
+        }}
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-white border border-[#111311]/12 py-3 text-[13px] font-bold text-[#DC2626] cursor-pointer"
+      >
+        <LogOut size={15} /> Sign out
+      </button>
+
+      {/* Payment Method (UPI & Bank) Modal */}
+      {payoutModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111311]/55 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleSavePayoutMethods}
+            className="w-full max-w-md rounded-[28px] bg-white p-6 shadow-2xl flex flex-col gap-3.5"
+          >
+            <h3 className="text-[20px] font-extrabold text-[#111311]">Payout &amp; Payment Methods</h3>
+            <p className="text-[12px] text-[#6B6E68]">
+              Save your UPI ID and Bank Account for instant withdrawals from Rentlo Vault.
+            </p>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-[#6B6E68] mb-1">
+                UPI ID
               </label>
+              <input
+                type="text"
+                value={upiId}
+                onChange={(e) => setUpiId(e.target.value)}
+                placeholder="yourname@okicici"
+                className="w-full rounded-[14px] bg-[#F4F4EE] px-4 py-2.5 text-[13px] focus:outline-none"
+              />
             </div>
-            <Button type="submit" variant="primary" loading={kycLoading} className="w-full">
-              Submit KYC
-            </Button>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-[#6B6E68] mb-1">
+                Bank Name
+              </label>
+              <input
+                type="text"
+                value={bankName}
+                onChange={(e) => setBankName(e.target.value)}
+                placeholder="HDFC / SBI / ICICI"
+                className="w-full rounded-[14px] bg-[#F4F4EE] px-4 py-2.5 text-[13px] focus:outline-none"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={accountNumber}
+                onChange={(e) => setAccountNumber(e.target.value)}
+                placeholder="Account Number"
+                className="rounded-[14px] bg-[#F4F4EE] px-3.5 py-2.5 text-[13px] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={ifsc}
+                onChange={(e) => setIfsc(e.target.value)}
+                placeholder="IFSC Code"
+                className="rounded-[14px] bg-[#F4F4EE] px-3.5 py-2.5 text-[13px] uppercase focus:outline-none"
+              />
+            </div>
+            <div className="flex gap-2 mt-2">
+              <button
+                type="button"
+                onClick={() => setPayoutModal(false)}
+                className="flex-1 rounded-full border border-[#111311]/15 py-2.5 text-[13px] font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex-1 rounded-full bg-[#DBFA52] py-2.5 text-[13px] font-extrabold text-[#111311] cursor-pointer"
+              >
+                {saving ? 'Saving...' : 'Save Methods'}
+              </button>
+            </div>
           </form>
         </div>
       )}
-
-      {user.kycStatus === 'PENDING' && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-2xl p-4 mb-6 flex items-center gap-3">
-          <Shield size={18} className="text-yellow-600" />
-          <div>
-            <p className="font-semibold text-yellow-800 text-sm">KYC under review</p>
-            <p className="text-yellow-700 text-xs mt-0.5">We'll notify you once verified.</p>
-          </div>
-        </div>
-      )}
-
-      {user.kycStatus === 'VERIFIED' && (
-        <div className="bg-green-50 border border-green-200 rounded-2xl p-4 mb-6 flex items-center gap-3">
-          <Shield size={18} className="text-green-600" />
-          <p className="font-semibold text-green-800 text-sm">Identity Verified ✓</p>
-        </div>
-      )}
-
-      {/* My listings */}
-      <div className="mb-6">
-        <h2 className="text-lg font-bold text-dark mb-4">My Listings</h2>
-        {listingsLoading ? (
-          <div className="flex justify-center py-6"><Spinner /></div>
-        ) : myListings.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center">
-            <p className="text-4xl mb-3">📦</p>
-            <p className="font-semibold text-dark">No listings yet</p>
-            <p className="text-muted text-sm mt-1">List an item to start earning.</p>
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => navigate('/listings/create')}
-              className="mt-4"
-            >
-              Create Listing
-            </Button>
-          </div>
-        ) : (
-          <ListingGrid listings={myListings} />
-        )}
-      </div>
-
-      {/* Logout */}
-      <Button
-        variant="secondary"
-        size="lg"
-        onClick={handleLogout}
-        className="w-full"
-      >
-        <LogOut size={16} />
-        Log Out
-      </Button>
-    </motion.div>
+    </div>
   );
 }
