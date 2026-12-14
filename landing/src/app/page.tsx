@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   PRICING_CONFIG,
   SUPPORTED_CURRENCIES,
-  formatPlanPrice,
+  formatPlanExample,
   type SupportedCurrency,
 } from '../lib/pricing';
 import { Button, Card } from '../components/ui/primitives';
@@ -439,38 +439,49 @@ export default function LandingHomePage() {
           </div>
 
           <div className="grid gap-5 md:grid-cols-3">
-            {PRICING_CONFIG.plans.map((plan, idx) => (
-              <ScrollReveal key={plan.key} delayMs={idx * 90} direction="up">
-                <Card
-                  className={`h-full transition-transform duration-300 hover:-translate-y-1 ${
-                    plan.popular ? 'border-2 border-[var(--focus)]' : ''
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-[20px] font-bold">{plan.name}</h3>
-                    {plan.popular && (
-                      <span className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--accent-ink)]">
-                        Most Popular
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[13px] text-[var(--ink-2)]">{plan.tagline}</p>
-                  <div className="mt-4 text-[38px] font-bold tracking-tight">
-                    {formatPlanPrice(plan, currency)}
-                  </div>
-                  <ul className="mt-5 flex flex-col gap-2 text-[14px] text-[var(--ink-2)]">
-                    {plan.features.map((f) => (
-                      <li key={f}>• {f}</li>
-                    ))}
-                  </ul>
-                  <a href={`${appUrl}/login?mode=register`} className="mt-6 block">
-                    <Button className="w-full" variant={plan.popular ? 'primary' : 'secondary'}>
-                      Choose {plan.name}
-                    </Button>
-                  </a>
-                </Card>
-              </ScrollReveal>
-            ))}
+            {PRICING_CONFIG.plans.map((plan, idx) => {
+              const ex = plan.exampleByCurrency[currency] ?? plan.exampleByCurrency.INR;
+              return (
+                <ScrollReveal key={plan.key} delayMs={idx * 90} direction="up">
+                  <Card
+                    className={`h-full transition-transform duration-300 hover:-translate-y-1 ${
+                      plan.popular ? 'border-2 border-[var(--focus)]' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-[20px] font-bold">{plan.name}</h3>
+                      {plan.popular && (
+                        <span className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--accent-ink)]">
+                          Keep 98%
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[13px] text-[var(--ink-2)]">{plan.tagline}</p>
+                    <div className="mt-4 rounded-[14px] bg-[var(--bg-muted)] p-3.5">
+                      <div className="font-mono text-[11px] uppercase text-[var(--ink-2)]">
+                        {plan.headlineMetric}
+                      </div>
+                      <div className="mt-0.5 text-[32px] font-extrabold tracking-tight">
+                        {plan.key === 'starter' ? 'Free to Browse' : formatPlanExample(plan, currency)}
+                      </div>
+                      <div className="font-mono text-[11px] text-[var(--ink-2)]">
+                        {plan.key === 'starter' ? plan.subMetric : `Net earned from ${ex.unit}`}
+                      </div>
+                    </div>
+                    <ul className="mt-5 flex flex-col gap-2 text-[14px] text-[var(--ink-2)]">
+                      {plan.features.map((f) => (
+                        <li key={f}>• {f}</li>
+                      ))}
+                    </ul>
+                    <a href={`${appUrl}/register`} className="mt-6 block">
+                      <Button className="w-full" variant={plan.popular ? 'primary' : 'secondary'}>
+                        Start with {plan.name}
+                      </Button>
+                    </a>
+                  </Card>
+                </ScrollReveal>
+              );
+            })}
           </div>
           <div className="text-center">
             <Link href="/pricing" className="text-[14px] font-medium underline">

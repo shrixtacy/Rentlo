@@ -12,14 +12,16 @@ export interface PricingPlan {
   name: string;
   tagline: string;
   popular?: boolean;
-  prices: Record<SupportedCurrency, number>;
+  headlineMetric: string;
+  subMetric: string;
+  exampleByCurrency: Record<SupportedCurrency, { gross: number; net: number; fee: number; unit: string }>;
   maxListings: number | null;
   platformFee: string;
-  maxMonthlyBookings: number | null;
+  hostKeep: string;
   capabilities: {
     escrowProtection: boolean;
     prioritySearch: boolean;
-    csvExport: boolean;
+    vaultInstantPayout: boolean;
     disputeSupport: boolean;
   };
   features: string[];
@@ -30,26 +32,33 @@ export const PRICING_CONFIG: {
   subheadline: string;
   plans: PricingPlan[];
 } = {
-  headline: 'Simple, transparent fees: 2% daily · 20% monthly.',
+  headline: 'Pay zero to join. Keep up to 98% of what your gear earns.',
   subheadline:
-    'Join Rentlo for ₹0. Hosts choose Per-Day (2% fee) or Per-Month (20% fee) per item and withdraw earnings anytime via Rentlo Vault.',
+    'Rental prices vary by product, category, owner & condition. Rentlo only takes a small platform fee when a real booking settles—everything else goes straight into your Vault.',
   plans: [
     {
       key: 'starter',
-      name: 'Renter & Neighbor',
-      tagline: 'Browse, chat, video-check & book local gear with ₹0 subscription.',
-      prices: { INR: 0, USD: 0, EUR: 0, GBP: 0 },
-      maxListings: 5,
-      platformFee: '2% daily · 20% monthly',
-      maxMonthlyBookings: null,
+      name: 'Renter & Explorer',
+      tagline: 'Borrow cameras, tools, audio & outdoor gear nearby with zero subscription.',
+      headlineMetric: '0% Browsing Fee',
+      subMetric: 'Pay only item rate + refundable deposit',
+      exampleByCurrency: {
+        INR: { gross: 500, net: 500, fee: 0, unit: 'day sample' },
+        USD: { gross: 15, net: 15, fee: 0, unit: 'day sample' },
+        EUR: { gross: 14, net: 14, fee: 0, unit: 'day sample' },
+        GBP: { gross: 12, net: 12, fee: 0, unit: 'day sample' },
+      },
+      maxListings: null,
+      platformFee: 'Item rate + refundable deposit',
+      hostKeep: '100% deposit refunded on clean return',
       capabilities: {
         escrowProtection: true,
-        prioritySearch: false,
-        csvExport: false,
+        prioritySearch: true,
+        vaultInstantPayout: true,
         disputeSupport: true,
       },
       features: [
-        '₹0 account & OTP / Google sign-in',
+        'Free OTP & Google OAuth account',
         'Live GPS Hotspots Map & Gemini AI Planner',
         'Vice-versa QR Handover & Return Passes',
         'Live chat, typing status & WebRTC Video Meet',
@@ -57,21 +66,28 @@ export const PRICING_CONFIG: {
     },
     {
       key: 'plus',
-      name: 'Per-Day Host',
-      tagline: 'Ideal for cameras, speakers, tools & weekend gear.',
+      name: 'Per-Day Hosting',
+      tagline: 'Best for high-demand daily gear: headphones, cameras, drones & party speakers.',
       popular: true,
-      prices: { INR: 0, USD: 0, EUR: 0, GBP: 0 },
+      headlineMetric: '2% Platform Fee',
+      subMetric: 'You keep 98% of every daily rental',
+      exampleByCurrency: {
+        INR: { gross: 15000, net: 14700, fee: 300, unit: '10 days @ ₹1,500/d' },
+        USD: { gross: 300, net: 294, fee: 6, unit: '10 days @ $30/d' },
+        EUR: { gross: 280, net: 274, fee: 6, unit: '10 days @ €28/d' },
+        GBP: { gross: 250, net: 245, fee: 5, unit: '10 days @ £25/d' },
+      },
       maxListings: null,
       platformFee: '2% flat per day',
-      maxMonthlyBookings: null,
+      hostKeep: '98% credited to Rentlo Vault',
       capabilities: {
         escrowProtection: true,
         prioritySearch: true,
-        csvExport: true,
+        vaultInstantPayout: true,
         disputeSupport: true,
       },
       features: [
-        'Only 2% platform fee — keep 98% in Vault',
+        'Keep 98% — ₹15,000 booked = ₹14,700 yours',
         'Unique Item IDs (e.g. SHRI00010001) & On/Off toggle',
         'Auto-drafts + Gemini AI condition verification',
         'Withdraw to UPI, Bank, or 1:1 Gift Cards',
@@ -79,31 +95,37 @@ export const PRICING_CONFIG: {
     },
     {
       key: 'pro',
-      name: 'Per-Month Host',
-      tagline: 'Built for laptops, consoles, studio rigs & long-term gear.',
-      prices: { INR: 0, USD: 0, EUR: 0, GBP: 0 },
+      name: 'Per-Month Hosting',
+      tagline: 'Built for laptops, studio rigs, consoles & long-term neighborhood rentals.',
+      headlineMetric: '20% Platform Fee',
+      subMetric: 'You keep 80% with full monthly lifecycle tracking',
+      exampleByCurrency: {
+        INR: { gross: 12000, net: 9600, fee: 2400, unit: '1 month @ ₹12,000/mo' },
+        USD: { gross: 250, net: 200, fee: 50, unit: '1 month @ $250/mo' },
+        EUR: { gross: 230, net: 184, fee: 46, unit: '1 month @ €230/mo' },
+        GBP: { gross: 200, net: 160, fee: 40, unit: '1 month @ £200/mo' },
+      },
       maxListings: null,
       platformFee: '20% per month',
-      maxMonthlyBookings: null,
+      hostKeep: '80% credited to Rentlo Vault',
       capabilities: {
         escrowProtection: true,
         prioritySearch: true,
-        csvExport: true,
+        vaultInstantPayout: true,
         disputeSupport: true,
       },
       features: [
-        '20% platform fee on monthly rentals',
+        'Keep 80% — ₹12,000/mo = ₹9,600 net in Vault',
         'Custom max hosting duration & extension approvals',
-        'Vault ledger with instant Razorpay settlement',
+        'Vault ledger with Razorpay-verified settlement',
         '+20 Eco-Points per hosted item on Leaderboard',
       ],
     },
   ],
 };
 
-export function formatPlanPrice(plan: PricingPlan, currency: SupportedCurrency): string {
+export function formatPlanExample(plan: PricingPlan, currency: SupportedCurrency): string {
   const sym = SUPPORTED_CURRENCIES.find((c) => c.code === currency)?.symbol ?? '₹';
-  const amount = plan.prices[currency] ?? 0;
-  if (amount === 0) return `${sym}0`;
-  return `${sym}${amount.toLocaleString('en-IN')}/mo`;
+  const ex = plan.exampleByCurrency[currency] ?? plan.exampleByCurrency.INR;
+  return `${sym}${ex.net.toLocaleString('en-IN')}`;
 }
