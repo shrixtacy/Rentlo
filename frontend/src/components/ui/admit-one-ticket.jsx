@@ -544,6 +544,8 @@ export function TicketCard({
   );
 }
 
+let gyroPermissionGranted = false;
+
 export function TiltCard({ children, clipPath, maxTilt = 20, scale = 1.03, glare = 0.4, className = '' }) {
   const cardRef = useRef(null);
   const glareRef = useRef(null);
@@ -610,15 +612,20 @@ export function TiltCard({ children, clipPath, maxTilt = 20, scale = 1.03, glare
       'DeviceOrientationEvent' in window &&
       typeof window.DeviceOrientationEvent.requestPermission === 'function';
 
-    if (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window && !needsPermission) {
+    if (
+      typeof window !== 'undefined' &&
+      'DeviceOrientationEvent' in window &&
+      (!needsPermission || gyroPermissionGranted)
+    ) {
       window.addEventListener('deviceorientation', handleOrientation);
     }
 
     const unlockIos = async () => {
-      if (!needsPermission) return;
+      if (!needsPermission || gyroPermissionGranted) return;
       try {
         const perm = await window.DeviceOrientationEvent.requestPermission();
         if (perm === 'granted') {
+          gyroPermissionGranted = true;
           window.addEventListener('deviceorientation', handleOrientation);
         }
       } catch {
@@ -626,7 +633,7 @@ export function TiltCard({ children, clipPath, maxTilt = 20, scale = 1.03, glare
       }
     };
 
-    if (needsPermission) {
+    if (needsPermission && !gyroPermissionGranted) {
       window.addEventListener('touchstart', unlockIos, { once: true, passive: true });
       window.addEventListener('pointerdown', unlockIos, { once: true, passive: true });
     }

@@ -43,15 +43,20 @@ function VaultCardArtwork({ user, balance, totalEarned, detailsVisible }) {
       <span className="absolute inset-0 bg-[radial-gradient(circle_at_78%_8%,rgba(219,250,82,0.16),transparent_36%)]" />
 
       <span className="absolute left-[6%] top-[10%] flex flex-col gap-1.5">
-        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#DBFA52]">
+        <span
+          className="text-[10px] font-bold uppercase tracking-[0.2em]"
+          style={{ color: '#DBFA52' }}
+        >
           {user?.name || 'Rentlo Member'} · Vault
         </span>
-        <DigitSwap
-          value={detailsVisible ? revealedBalance : maskedBalance}
-          animationKey={detailsVisible ? 'revealed' : 'masked'}
-          direction={detailsVisible ? 'up' : 'down'}
-          className="text-[24px] sm:text-[26px] font-extrabold tracking-tight text-white"
-        />
+        <span style={{ color: '#FFFFFF' }}>
+          <DigitSwap
+            value={detailsVisible ? revealedBalance : maskedBalance}
+            animationKey={detailsVisible ? 'revealed' : 'masked'}
+            direction={detailsVisible ? 'up' : 'down'}
+            className="text-[24px] sm:text-[26px] font-extrabold tracking-tight"
+          />
+        </span>
       </span>
 
       {/* Lime-accented Chip */}

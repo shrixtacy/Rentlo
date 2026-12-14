@@ -151,18 +151,18 @@ export function CardFolder({
         >
           <path
             d="M0 17C15 7 31 4 49 4H87C110 4 126 17 144 32L158 44C176 59 206 59 225 43L240 30C257 16 271 4 295 4H335C354 4 370 8 384 18V94C384 103 377 110 368 110H16C7 110 0 103 0 94Z"
-            fill="#FFFFFF"
-            stroke="#111311"
-            strokeOpacity="0.14"
+            fill="var(--card-sleeve-bg, #FFFFFF)"
+            stroke="var(--card-sleeve-stroke, #111311)"
+            strokeOpacity="0.18"
             vectorEffect="non-scaling-stroke"
           />
           <path
             d="M10 21C22 13 35 11 51 11H85C105 11 120 23 137 37L153 50C175 68 208 68 231 49L246 36C262 23 275 11 297 11H333C350 11 363 14 374 22V89C374 97 369 101 360 101H24C15 101 10 96 10 89Z"
             fill="none"
-            stroke="#111311"
+            stroke="var(--card-sleeve-stroke, #111311)"
             strokeDasharray="5 5"
             strokeLinecap="round"
-            strokeOpacity="0.22"
+            strokeOpacity="0.26"
             vectorEffect="non-scaling-stroke"
           />
         </svg>

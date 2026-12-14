@@ -41,6 +41,8 @@ html.dark {
   --bg-surface: #141714;
   --ink-dark: #FFFFFF;
   --ink-muted: #A3A8AE;
+  --card-sleeve-bg: #1C201C;
+  --card-sleeve-stroke: #DBFA52;
 }
 
 html.dark body,

@@ -175,7 +175,7 @@ export default function NearbyRentalsMap({ listings = [], hotspots = [] }) {
           </p>
         </div>
 
-        <div className="w-full sm:w-auto flex items-center justify-between gap-1.5 flex-nowrap">
+        <div className="w-full sm:w-auto flex items-center justify-between gap-2 flex-nowrap">
           <div className="flex items-center gap-0.5 rounded-full bg-white/10 p-1 shrink-0">
             {[
               { key: 'all', label: 'All' },
@@ -186,7 +186,7 @@ export default function NearbyRentalsMap({ listings = [], hotspots = [] }) {
                 key={t.key}
                 type="button"
                 onClick={() => setFilter(t.key)}
-                className={`px-2 sm:px-2.5 py-1 rounded-full text-[10.5px] sm:text-[11px] font-bold cursor-pointer ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
                   filter === t.key ? 'bg-[#DBFA52] text-[#111311]' : 'text-white/75 hover:text-white'
                 }`}
               >
@@ -199,10 +199,11 @@ export default function NearbyRentalsMap({ listings = [], hotspots = [] }) {
             type="button"
             onClick={handleLocateMe}
             disabled={locating}
-            className="inline-flex items-center gap-1 rounded-full bg-[#DBFA52] px-2.5 sm:px-3 py-1.5 text-[10.5px] sm:text-[11px] font-extrabold text-[#111311] cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#DBFA52] px-3 py-1.5 text-[11px] font-extrabold text-[#111311] cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
           >
-            {locating ? <Loader2 size={11} className="animate-spin" /> : <Navigation size={11} />}
-            {locating ? 'Locating...' : 'Use Current Location'}
+            {locating ? <Loader2 size={12} className="animate-spin" /> : <Navigation size={12} />}
+            <span className="sm:hidden">{locating ? 'Locating...' : 'Locate Me'}</span>
+            <span className="hidden sm:inline">{locating ? 'Locating...' : 'Use Current Location'}</span>
           </button>
         </div>
       </div>
