@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Trophy, Crown, Star, ShieldCheck, MapPin, ArrowRight } from 'lucide-react';
 import api from '../lib/api';
 import { ListSkeleton } from '../components/ui/Skeleton';
+import { useLiveSync } from '../hooks/useLiveSync';
+import { getCached, setCached } from '../lib/swrCache';
 
 function PodiumAvatar({ person, ringClass }) {
   const isImage =
@@ -28,16 +30,29 @@ function PodiumAvatar({ person, ringClass }) {
 
 export default function Leaderboard() {
   const navigate = useNavigate();
-  const [leaders, setLeaders] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedLb = getCached('leaderboard');
+  const [leaders, setLeaders] = useState(cachedLb || []);
+  const [loading, setLoading] = useState(!cachedLb);
+
+  const loadLeaderboard = async (silent = false) => {
+    if (!silent && !getCached('leaderboard')) setLoading(true);
+    try {
+      const res = await api.get('/users/leaderboard');
+      const list = res.data?.data?.leaderboard || [];
+      setCached('leaderboard', list);
+      setLeaders(list);
+    } catch {
+      // ignore
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    api
-      .get('/users/leaderboard')
-      .then((res) => setLeaders(res.data?.data?.leaderboard || []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    loadLeaderboard(Boolean(cachedLb));
   }, []);
+
+  useLiveSync(() => loadLeaderboard(true), { intervalMs: 20000 });
 
   const top1 = leaders[0];
   const top2 = leaders[1];

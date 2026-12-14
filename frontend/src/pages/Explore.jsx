@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import AskRentloAIModal from '../components/ai/AskRentloAIModal';
 import { CardGridSkeleton } from '../components/ui/Skeleton';
 import { useLiveSync } from '../hooks/useLiveSync';
+import { getCached, setCached } from '../lib/swrCache';
 
 const CATEGORIES = [
   { key: '', label: 'All' },
@@ -20,31 +21,35 @@ const CATEGORIES = [
 export default function Explore() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [listings, setListings] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [sortBy, setSortBy] = useState('createdAt');
+  const cacheKey = `explore:${category}:${query.trim()}:${sortBy}`;
+  const cachedExplore = getCached(cacheKey);
+  const [listings, setListings] = useState(cachedExplore || []);
+  const [loading, setLoading] = useState(!cachedExplore);
   const [aiOpen, setAiOpen] = useState(false);
 
   const fetchListings = async (silent = false) => {
-    if (!silent) setLoading(true);
+    if (!silent && !getCached(cacheKey)) setLoading(true);
     try {
       const params = new URLSearchParams({ limit: '40', sort: sortBy });
       if (category) params.set('category', category);
       if (query.trim()) params.set('q', query.trim());
       const res = await api.get(`/listings?${params.toString()}`);
       const all = res.data?.data?.listings || [];
-      setListings(
-        user?._id ? all.filter((item) => (item.owner?._id || item.owner) !== user._id) : all
-      );
+      const filtered = user?._id
+        ? all.filter((item) => (item.owner?._id || item.owner) !== user._id)
+        : all;
+      setCached(cacheKey, filtered);
+      setListings(filtered);
     } finally {
       if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    const t = setTimeout(() => fetchListings(false), 250);
+    const t = setTimeout(() => fetchListings(Boolean(getCached(cacheKey))), 150);
     return () => clearTimeout(t);
   }, [category, query, sortBy]);
 

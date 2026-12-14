@@ -8,14 +8,16 @@ import { useAuth } from '../context/AuthContext';
 import ActiveRentalTimerCard from '../components/bookings/ActiveRentalTimerCard';
 import { ListSkeleton } from '../components/ui/Skeleton';
 import { useLiveSync } from '../hooks/useLiveSync';
+import { getCached, setCached } from '../lib/swrCache';
 
 export default function Rentals() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [asRenter, setAsRenter] = useState([]);
-  const [asOwner, setAsOwner] = useState([]);
-  const [hostedListings, setHostedListings] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedRentals = getCached('rentals');
+  const [asRenter, setAsRenter] = useState(cachedRentals?.asRenter || []);
+  const [asOwner, setAsOwner] = useState(cachedRentals?.asOwner || []);
+  const [hostedListings, setHostedListings] = useState(cachedRentals?.hostedListings || []);
+  const [loading, setLoading] = useState(!cachedRentals);
 
   const [tab, setTab] = useState('passes'); // 'passes' | 'scanner' | 'hosted'
   const [scanInput, setScanInput] = useState('');
@@ -31,7 +33,7 @@ export default function Rentals() {
   const promptedReviewsRef = useRef(new Set());
 
   const fetchBookings = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
+    if (!silent && !getCached('rentals')) setLoading(true);
     try {
       const [bkRes, lstRes] = await Promise.all([
         api.get('/bookings/my'),
@@ -39,6 +41,8 @@ export default function Rentals() {
       ]);
       const nextRenter = bkRes.data?.data?.asRenter || [];
       const nextOwner = bkRes.data?.data?.asOwner || [];
+      const nextHosted = lstRes.data?.data?.listings || [];
+      setCached('rentals', { asRenter: nextRenter, asOwner: nextOwner, hostedListings: nextHosted });
 
       const prev = prevStatusesRef.current;
       const hasPrev = Object.keys(prev).length > 0;
@@ -70,7 +74,7 @@ export default function Rentals() {
       prevStatusesRef.current = nextMap;
       setAsRenter(nextRenter);
       setAsOwner(nextOwner);
-      setHostedListings(lstRes.data?.data?.listings || []);
+      setHostedListings(nextHosted);
     } catch {
       // silent
     } finally {
@@ -90,7 +94,7 @@ export default function Rentals() {
   };
 
   useEffect(() => {
-    fetchBookings(false);
+    fetchBookings(Boolean(cachedRentals));
   }, [fetchBookings]);
 
   useLiveSync(() => fetchBookings(true), { intervalMs: 8000 });

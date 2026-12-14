@@ -6,6 +6,7 @@ import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { useLiveSync } from '../hooks/useLiveSync';
+import { getCached, setCached } from '../lib/swrCache';
 import VideoCallModal from '../components/chat/VideoCallModal';
 import AskRentloAIModal from '../components/ai/AskRentloAIModal';
 
@@ -16,9 +17,12 @@ export default function Messages() {
   const { socket } = useSocket();
 
   const paramConvId = searchParams.get('conv');
-  const [conversations, setConversations] = useState([]);
-  const [activeId, setActiveId] = useState(paramConvId || null);
-  const [messages, setMessages] = useState([]);
+  const cachedConvs = getCached('conversations');
+  const [conversations, setConversations] = useState(cachedConvs || []);
+  const [activeId, setActiveId] = useState(paramConvId || cachedConvs?.[0]?._id || null);
+  const [messages, setMessages] = useState(
+    (paramConvId || cachedConvs?.[0]?._id) ? getCached(`msgs:${paramConvId || cachedConvs?.[0]?._id}`) || [] : []
+  );
   const [mobileView, setMobileView] = useState(paramConvId ? 'thread' : 'list');
   const [draft, setDraft] = useState('');
   const [otherUserTyping, setOtherUserTyping] = useState(false);
@@ -33,6 +37,7 @@ export default function Messages() {
       .get('/chat/conversations')
       .then((res) => {
         const list = res.data?.data?.conversations || [];
+        setCached('conversations', list);
         setConversations(list);
         if (!activeId && list.length > 0) setActiveId(list[0]._id);
       })
@@ -56,7 +61,9 @@ export default function Messages() {
       api
         .get(`/chat/conversations/${activeId}/messages`)
         .then((res) => {
-          setMessages(res.data?.data?.messages || []);
+          const nextMsgs = res.data?.data?.messages || [];
+          setCached(`msgs:${activeId}`, nextMsgs);
+          setMessages(nextMsgs);
           const typingIds = res.data?.data?.typingUserIds || [];
           setOtherUserTyping(typingIds.length > 0);
         })

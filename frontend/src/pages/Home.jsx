@@ -20,6 +20,7 @@ import OnboardingTutorial from '../components/onboarding/OnboardingTutorial';
 import AskRentloAIModal from '../components/ai/AskRentloAIModal';
 import ActiveRentalTimerCard from '../components/bookings/ActiveRentalTimerCard';
 import { useLiveSync } from '../hooks/useLiveSync';
+import { getCached, setCached } from '../lib/swrCache';
 
 const CATEGORY_TILES = [
   { key: 'all', label: 'All', emoji: '✨' },
@@ -35,17 +36,18 @@ const CATEGORY_TILES = [
 export default function Home() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [listings, setListings] = useState([]);
-  const [hotspots, setHotspots] = useState([]);
-  const [bookings, setBookings] = useState([]);
-  const [leaderboard, setLeaderboard] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedHome = getCached('home');
+  const [listings, setListings] = useState(cachedHome?.listings || []);
+  const [hotspots, setHotspots] = useState(cachedHome?.hotspots || []);
+  const [bookings, setBookings] = useState(cachedHome?.bookings || []);
+  const [leaderboard, setLeaderboard] = useState(cachedHome?.leaderboard || []);
+  const [loading, setLoading] = useState(!cachedHome);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const loadHomeData = async (silent = false) => {
-    if (!silent) setLoading(true);
+    if (!silent && !getCached('home')) setLoading(true);
     try {
       const [listingsRes, hotspotsRes, bookingsRes, lbRes] = await Promise.all([
         api.get('/listings?limit=30'),
@@ -53,17 +55,24 @@ export default function Home() {
         api.get('/bookings/my').catch(() => ({ data: { data: { asRenter: [] } } })),
         api.get('/users/leaderboard').catch(() => ({ data: { data: { leaderboard: [] } } })),
       ]);
-      setListings(listingsRes.data?.data?.listings || []);
-      setHotspots(hotspotsRes.data?.data?.hotspots || []);
-      setBookings(bookingsRes.data?.data?.asRenter || []);
-      setLeaderboard(lbRes.data?.data?.leaderboard || []);
+      const next = {
+        listings: listingsRes.data?.data?.listings || [],
+        hotspots: hotspotsRes.data?.data?.hotspots || [],
+        bookings: bookingsRes.data?.data?.asRenter || [],
+        leaderboard: lbRes.data?.data?.leaderboard || [],
+      };
+      setCached('home', next);
+      setListings(next.listings);
+      setHotspots(next.hotspots);
+      setBookings(next.bookings);
+      setLeaderboard(next.leaderboard);
     } finally {
       if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadHomeData(false);
+    loadHomeData(Boolean(cachedHome));
   }, []);
 
   useLiveSync(() => loadHomeData(true), { intervalMs: 15000 });

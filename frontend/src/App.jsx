@@ -42,6 +42,28 @@ function RoutePersistence({ isAuthenticated }) {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // Prefetch primary tab chunks during idle time so switching tabs is instant (0ms chunk wait)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const prefetch = () => {
+      import('./pages/Home');
+      import('./pages/Explore');
+      import('./pages/Rentals');
+      import('./pages/Messages');
+      import('./pages/Leaderboard');
+      import('./pages/Profile');
+      import('./pages/Wallet');
+    };
+    const id =
+      typeof window.requestIdleCallback === 'function'
+        ? window.requestIdleCallback(prefetch, { timeout: 1500 })
+        : setTimeout(prefetch, 700);
+    return () => {
+      if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(id);
+      else clearTimeout(id);
+    };
+  }, [isAuthenticated]);
+
   // Restore last active route if OS evicted & reloaded the PWA after app-switching
   useEffect(() => {
     if (!isAuthenticated) return;

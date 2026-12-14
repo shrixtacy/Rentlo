@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { CardFolder } from '../components/ui/card-folder';
 import { DigitSwap } from '../components/ui/card-folder-utils/digit-swap';
 import { useLiveSync } from '../hooks/useLiveSync';
+import { getCached, setCached } from '../lib/swrCache';
 
 const CONTOUR_RADII = Array.from({ length: 18 }, (_, index) => 72 + index * 24);
 const COUPON_BRANDS = ['Amazon', 'Flipkart', 'Zomato', 'BookMyShow'];
@@ -87,11 +88,12 @@ function VaultCardArtwork({ user, balance, totalEarned, detailsVisible }) {
 
 export default function Wallet() {
   const { user, updateUser } = useAuth();
-  const [balance, setBalance] = useState(0);
-  const [totalEarned, setTotalEarned] = useState(0);
-  const [payoutMethods, setPayoutMethods] = useState({});
-  const [transactions, setTransactions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedWallet = getCached('wallet');
+  const [balance, setBalance] = useState(cachedWallet?.walletBalance || 0);
+  const [totalEarned, setTotalEarned] = useState(cachedWallet?.totalEarned || 0);
+  const [payoutMethods, setPayoutMethods] = useState(cachedWallet?.payoutMethods || {});
+  const [transactions, setTransactions] = useState(cachedWallet?.transactions || []);
+  const [loading, setLoading] = useState(!cachedWallet);
   const [detailsVisible, setDetailsVisible] = useState(true);
 
   const [actionTab, setActionTab] = useState('upi'); // 'upi' | 'bank' | 'coupon' | 'topup'
@@ -102,10 +104,11 @@ export default function Wallet() {
   const [copiedCode, setCopiedCode] = useState('');
 
   const loadWallet = async (silent = false) => {
-    if (!silent) setLoading(true);
+    if (!silent && !getCached('wallet')) setLoading(true);
     try {
       const res = await api.get('/wallet');
       const d = res.data?.data || {};
+      setCached('wallet', d);
       setBalance(d.walletBalance || 0);
       setTotalEarned(d.totalEarned || 0);
       setPayoutMethods(d.payoutMethods || {});
@@ -122,7 +125,7 @@ export default function Wallet() {
   };
 
   useEffect(() => {
-    loadWallet(false);
+    loadWallet(Boolean(cachedWallet));
   }, []);
 
   useLiveSync(() => loadWallet(true), { intervalMs: 20000 });
