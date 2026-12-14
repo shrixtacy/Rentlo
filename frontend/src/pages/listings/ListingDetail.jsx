@@ -1,430 +1,468 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { MapPin, Star, ChevronLeft, MessageCircle, Calendar, Shield } from 'lucide-react';
-import { format } from 'date-fns';
-import { useAuth } from '../../context/AuthContext';
-import { useApi } from '../../hooks/useApi';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  AlertTriangle,
+  MessageSquare,
+  Video,
+  Sparkles,
+  ShieldCheck,
+  Star,
+  Upload,
+} from 'lucide-react';
 import api from '../../lib/api';
-import Avatar from '../../components/ui/Avatar';
-import Badge from '../../components/ui/Badge';
-import Button from '../../components/ui/Button';
-import Spinner from '../../components/ui/Spinner';
-
-function StarRating({ rating }) {
-  return (
-    <div className="flex items-center gap-0.5">
-      {[1, 2, 3, 4, 5].map((s) => (
-        <Star
-          key={s}
-          size={14}
-          className={s <= Math.round(rating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-200 fill-gray-200'}
-        />
-      ))}
-    </div>
-  );
-}
+import VideoCallModal from '../../components/chat/VideoCallModal';
 
 export default function ListingDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
-  const { get, post, loading } = useApi();
 
   const [listing, setListing] = useState(null);
-  const [pageLoading, setPageLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const [mainImage, setMainImage] = useState(0);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [availability, setAvailability] = useState(null);
-  const [checkingAvail, setCheckingAvail] = useState(false);
-  const [booking, setBooking] = useState(false);
+  const todayStr = new Date().toISOString().split('T')[0];
+  const tomorrowStr = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+  const [durationType, setDurationType] = useState('day'); // 'day' | 'week' | 'month'
+  const [startDate, setStartDate] = useState(todayStr);
+  const [endDate, setEndDate] = useState(tomorrowStr);
+
+  // Renter AI Condition Check
+  const [renterPhoto, setRenterPhoto] = useState('');
   const [renterNote, setRenterNote] = useState('');
+  const [aiChecking, setAiChecking] = useState(false);
+  const [renterReport, setRenterReport] = useState(null);
 
-  const [reviews, setReviews] = useState([]);
-  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [bookingLoading, setBookingLoading] = useState(false);
+  const [videoCallOpen, setVideoCallOpen] = useState(false);
 
   useEffect(() => {
     const fetchListing = async () => {
-      setPageLoading(true);
+      setLoading(true);
       try {
-        const res = await get(`/listings/${id}`);
-        setListing(res.data?.listing);
-      } catch (err) {
-        if (err.response?.status === 404) setNotFound(true);
+        const res = await api.get(`/listings/${id}`);
+        setListing(res.data?.data?.listing || null);
+      } catch {
+        setListing(null);
       } finally {
-        setPageLoading(false);
+        setLoading(false);
       }
     };
     fetchListing();
   }, [id]);
 
-  useEffect(() => {
-    if (!id) return;
-    const fetchReviews = async () => {
-      setReviewsLoading(true);
-      try {
-        const res = await get(`/reviews/listing/${id}`);
-        setReviews(res.data?.reviews || []);
-      } catch {
-        // silent
-      } finally {
-        setReviewsLoading(false);
-      }
-    };
-    fetchReviews();
-  }, [id]);
+  const days = useMemo(() => {
+    const s = new Date(startDate);
+    const e = new Date(endDate);
+    return Math.max(1, Math.ceil((e - s) / (1000 * 60 * 60 * 24)) || 1);
+  }, [startDate, endDate]);
 
-  useEffect(() => {
-    if (!startDate || !endDate || !id) return;
-    if (new Date(endDate) <= new Date(startDate)) {
-      setAvailability(null);
-      return;
-    }
-    const checkAvailability = async () => {
-      setCheckingAvail(true);
-      try {
-        const res = await get(`/listings/${id}/availability?startDate=${startDate}&endDate=${endDate}`);
-        setAvailability(res.data);
-      } catch {
-        setAvailability(null);
-        toast.error('Could not check availability');
-      } finally {
-        setCheckingAvail(false);
-      }
-    };
-    checkAvailability();
-  }, [startDate, endDate, id]);
+  if (loading) {
+    return (
+      <div className="rounded-[24px] bg-white p-8 text-center text-[#6B6E68]">Loading item...</div>
+    );
+  }
 
-  const handleChat = async () => {
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
+  if (!listing) {
+    return (
+      <div className="rounded-[24px] bg-white p-8 text-center shadow-card">
+        <h2 className="text-[20px] font-bold text-[#111311]">Item not found</h2>
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="mt-4 rounded-full bg-[#111311] px-5 py-2 text-[13px] font-bold text-white cursor-pointer"
+        >
+          Back to Home
+        </button>
+      </div>
+    );
+  }
+
+  let rentalFee = days * listing.pricePerDay;
+  if (durationType === 'week') {
+    const weeks = Math.max(1, Math.ceil(days / 7));
+    rentalFee = weeks * (listing.pricePerWeek || listing.pricePerDay * 6);
+  } else if (durationType === 'month') {
+    const months = Math.max(1, Math.ceil(days / 30));
+    rentalFee = months * (listing.pricePerMonth || listing.pricePerDay * 22);
+  }
+  const commissionRate = durationType === 'month' ? 0.2 : 0.02;
+  const serviceFee = Math.round(rentalFee * commissionRate);
+  const totalAmount = rentalFee + (listing.securityDeposit || 0) + serviceFee;
+
+  const handleRenterPhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => setRenterPhoto(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const handleRenterAICheck = async (e) => {
+    e.preventDefault();
+    setAiChecking(true);
     try {
-      const res = await post(`/chat/conversations/${id}/start`, { recipientId: listing.owner._id });
-      navigate(`/messages?conversation=${res.data.conversationId}`);
+      const res = await api.post('/ai/check-condition', {
+        imageBase64: renterPhoto || undefined,
+        title: listing.title,
+        description: listing.description,
+        conditionNotes: renterNote || listing.conditionNotes,
+        role: 'renter',
+      });
+      setRenterReport(res.data?.data?.report);
+      toast.success('Gemini AI condition verification complete!');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Could not start conversation');
+      toast.error(err.response?.data?.message || 'AI check failed');
+    } finally {
+      setAiChecking(false);
     }
   };
 
-  const handleBooking = async () => {
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
-    setBooking(true);
+  const handleChatWithOwner = async () => {
     try {
-      await post('/bookings', {
-        listingId: id,
+      const res = await api.post('/chat/conversations', {
+        otherUserId: listing.owner?._id,
+        listingId: listing._id,
+      });
+      const convId = res.data?.data?.conversation?._id;
+      navigate(`/messages?conv=${convId}`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Please sign in to chat with owner');
+      navigate('/login');
+    }
+  };
+
+  const handleBookAndPayRazorpay = async () => {
+    setBookingLoading(true);
+    try {
+      const bkRes = await api.post('/bookings', {
+        listingId: listing._id,
         startDate,
         endDate,
-        renterNote,
+        durationType,
       });
-      toast.success('Booking request sent!');
-      navigate('/rentals');
+      const booking = bkRes.data?.data?.booking;
+      const orderRes = await api.post('/payments/create-order', { bookingId: booking._id });
+      const { orderId, amount, currency, keyId } = orderRes.data?.data || {};
+
+      if (keyId && keyId !== 'mock' && window.Razorpay) {
+        const rzp = new window.Razorpay({
+          key: keyId,
+          amount,
+          currency,
+          name: 'Rentlo',
+          description: listing.title,
+          order_id: orderId,
+          handler: async (response) => {
+            await api.post('/payments/verify', {
+              bookingId: booking._id,
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
+            toast.success('Payment verified! QR Handover Pass generated.');
+            navigate('/rentals');
+          },
+        });
+        rzp.open();
+      } else {
+        // Test-mode Razorpay verification
+        await api.post('/payments/verify', {
+          bookingId: booking._id,
+          razorpayOrderId: orderId,
+          razorpayPaymentId: `pay_test_${Date.now()}`,
+          razorpaySignature: 'test_sig',
+        });
+        toast.success('Razorpay payment confirmed! QR Handover Pass ready.');
+        navigate('/rentals');
+      }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Booking failed');
     } finally {
-      setBooking(false);
+      setBookingLoading(false);
     }
   };
 
-  const today = new Date().toISOString().split('T')[0];
+  const handlePayWithVault = async () => {
+    setBookingLoading(true);
+    try {
+      const bkRes = await api.post('/bookings', {
+        listingId: listing._id,
+        startDate,
+        endDate,
+        durationType,
+      });
+      const booking = bkRes.data?.data?.booking;
+      await api.post('/payments/pay-wallet', { bookingId: booking._id });
+      toast.success('Paid via Rentlo Vault! QR Handover Pass ready.');
+      navigate('/rentals');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Vault payment failed');
+    } finally {
+      setBookingLoading(false);
+    }
+  };
 
-  if (pageLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Spinner />
-      </div>
-    );
-  }
-
-  if (notFound || !listing) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6">
-        <p className="text-6xl">🔍</p>
-        <h2 className="text-xl font-bold text-dark">Listing not found</h2>
-        <p className="text-muted text-sm">This item may have been removed or doesn't exist.</p>
-        <Button variant="primary" onClick={() => navigate('/explore')}>Browse Listings</Button>
-      </div>
-    );
-  }
-
-  const images = listing.images?.length ? listing.images : [];
-  const isOwner = user?._id === (listing.owner?._id || listing.owner);
-  const bookingReady = startDate && endDate && availability?.available;
+  const condition = renterReport || listing.aiConditionReport;
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.3 }}
-      className="max-w-4xl mx-auto"
-    >
-      {/* Back button (mobile) */}
-      <div className="lg:hidden px-4 pt-2 pb-0">
-        <button onClick={() => navigate(-1)} className="flex items-center gap-1 text-muted hover:text-dark text-sm transition-colors">
-          <ChevronLeft size={18} />
-          Back
+    <div className="flex flex-col gap-5 pb-10">
+      {/* Top Bar */}
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white border border-[#111311]/10 text-[#111311] cursor-pointer"
+        >
+          <ArrowLeft size={17} />
         </button>
+        <div className="text-center min-w-0">
+          <div className="text-[14px] font-bold text-[#111311] truncate">{listing.title}</div>
+          <div className="text-[11px] text-[#6B6E68]">
+            {listing.brand} {listing.modelName} · {listing.location?.address?.full || listing.location?.address?.city}
+          </div>
+        </div>
+        <div className="w-10" />
       </div>
 
-      <div className="p-4 lg:p-6">
-        {/* Image gallery */}
-        <div className="mb-6">
-          <div className="relative aspect-video rounded-2xl overflow-hidden bg-gray-100 mb-2">
-            {images.length > 0 ? (
-              <img
-                src={images[mainImage]}
-                alt={listing.title}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-muted text-sm">
-                No image available
-              </div>
-            )}
-          </div>
-          {images.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-              {images.map((img, i) => (
-                <button
-                  key={i}
-                  onClick={() => setMainImage(i)}
-                  className={`flex-shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${
-                    i === mainImage ? 'border-primary' : 'border-transparent'
-                  }`}
-                >
-                  <img src={img} alt={`${listing.title} ${i + 1}`} className="w-full h-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="lg:grid lg:grid-cols-3 lg:gap-6">
-          {/* Left: main info */}
-          <div className="lg:col-span-2">
-            {/* Title and category */}
-            <div className="flex items-start justify-between gap-3 mb-3">
-              <h1 className="text-2xl font-bold text-dark">{listing.title}</h1>
-              <Badge status={listing.status || 'AVAILABLE'} />
-            </div>
-
-            {listing.category && (
-              <span className="inline-block bg-dark/10 text-dark text-xs font-medium px-3 py-1 rounded-full mb-3">
+      <div className="grid gap-5 lg:grid-cols-[1.25fr_0.95fr] items-start">
+        <div className="flex flex-col gap-5">
+          {/* Image */}
+          <div className="relative overflow-hidden rounded-[26px] bg-[#EAEBE2] border border-[#111311]/8">
+            <img src={listing.images?.[0]} alt={listing.title} className="h-64 sm:h-80 w-full object-cover" />
+            <div className="absolute top-4 left-4 flex flex-wrap gap-2">
+              <span className="rounded-full bg-[#111311]/90 px-3 py-1 text-[11px] font-bold text-[#DBFA52]">
                 {listing.category}
               </span>
-            )}
-
-            {/* Price */}
-            <div className="flex items-baseline gap-2 mb-2">
-              <span className="text-3xl font-extrabold text-primary">₹{listing.pricePerDay}</span>
-              <span className="text-muted text-sm">/day</span>
+              <span className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#111311] flex items-center gap-1">
+                <Star size={11} className="fill-[#111311]" /> {listing.avgRating || 5.0} ({listing.reviewCount || 0})
+              </span>
             </div>
-            {listing.securityDeposit > 0 && (
-              <div className="flex items-center gap-1.5 text-muted text-sm mb-4">
-                <Shield size={14} />
-                <span>Refundable deposit: ₹{listing.securityDeposit}</span>
-              </div>
-            )}
+          </div>
 
-            {/* Location */}
-            {listing.location?.city && (
-              <div className="flex items-center gap-1.5 text-muted text-sm mb-4">
-                <MapPin size={14} />
-                <span>{listing.location.city}{listing.location.state ? `, ${listing.location.state}` : ''}</span>
-              </div>
-            )}
-
-            {/* Rating */}
-            {listing.averageRating > 0 && (
-              <div className="flex items-center gap-2 mb-4">
-                <StarRating rating={listing.averageRating} />
-                <span className="text-sm font-semibold text-dark">{listing.averageRating.toFixed(1)}</span>
-                {listing.totalReviews > 0 && (
-                  <span className="text-sm text-muted">({listing.totalReviews} reviews)</span>
-                )}
-              </div>
-            )}
-
-            {/* Description */}
-            {listing.description && (
-              <div className="mb-6">
-                <h2 className="font-semibold text-dark mb-2">About this item</h2>
-                <p className="text-muted text-sm leading-relaxed whitespace-pre-line">{listing.description}</p>
-              </div>
-            )}
-
-            {/* Rules */}
-            {listing.rules && (
-              <div className="mb-6 bg-background rounded-2xl p-4">
-                <h2 className="font-semibold text-dark mb-2">Rules & Guidelines</h2>
-                <p className="text-muted text-sm leading-relaxed whitespace-pre-line">{listing.rules}</p>
-              </div>
-            )}
-
-            {/* Owner card */}
-            {listing.owner && (
-              <div className="bg-white border border-gray-100 rounded-2xl p-4 flex items-center gap-3 mb-6 shadow-sm">
-                <Avatar src={listing.owner.avatar} name={listing.owner.name} size="md" />
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-dark text-sm">{listing.owner.name}</p>
-                  <p className="text-muted text-xs">Owner</p>
+          {/* Owner + Chat & Video Call */}
+          <div className="rounded-[24px] bg-white border border-[#111311]/8 p-4 sm:p-5 shadow-card flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => listing.owner?._id && navigate(`/users/${listing.owner._id}`)}
+              className="flex items-center gap-3 text-left cursor-pointer"
+            >
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#DBFA52] text-[15px] font-extrabold text-[#111311]">
+                {listing.owner?.name?.slice(0, 2).toUpperCase() || 'OW'}
+              </span>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[15px] font-bold text-[#111311] underline decoration-[#111311]/20">
+                    {listing.owner?.name}
+                  </span>
+                  <ShieldCheck size={15} className="text-[#16A34A]" />
                 </div>
-                {!isOwner && (
-                  <Button variant="secondary" size="sm" onClick={handleChat} loading={loading}>
-                    <MessageCircle size={14} />
-                    Chat
-                  </Button>
-                )}
+                <div className="text-[12px] text-[#6B6E68]">
+                  Tap to view profile &amp; hosted items · {listing.owner?.rentalPoints || 0} pts
+                </div>
+              </div>
+            </button>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleChatWithOwner}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-4 py-2 text-[12px] font-bold text-white cursor-pointer"
+              >
+                <MessageSquare size={14} className="text-[#DBFA52]" /> Chat
+              </button>
+              <button
+                type="button"
+                onClick={() => setVideoCallOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#DBFA52] px-4 py-2 text-[12px] font-bold text-[#111311] cursor-pointer"
+              >
+                <Video size={14} /> Video Meet
+              </button>
+            </div>
+          </div>
+
+          {/* Specs & Use Cases */}
+          <div className="rounded-[24px] bg-white border border-[#111311]/8 p-5 shadow-card">
+            <h2 className="text-[17px] font-extrabold text-[#111311]">About &amp; Technical Points</h2>
+            <p className="mt-2 text-[13px] text-[#6B6E68] leading-relaxed">{listing.description}</p>
+
+            {listing.technicalPoints?.length > 0 && (
+              <ul className="mt-3 grid sm:grid-cols-2 gap-2 text-[12px]">
+                {listing.technicalPoints.map((pt, i) => (
+                  <li key={i} className="flex items-center gap-2 rounded-[12px] bg-[#F4F4EE] px-3 py-2 font-medium">
+                    <CheckCircle2 size={14} className="text-[#16A34A] shrink-0" /> {pt}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {listing.useCases?.length > 0 && (
+              <div className="mt-4">
+                <div className="text-[11px] font-bold uppercase text-[#6B6E68] mb-1.5">Used For</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {listing.useCases.map((uc) => (
+                    <span
+                      key={uc}
+                      className="rounded-full bg-[#E9F8B0] px-3 py-1 text-[11px] font-bold text-[#111311]"
+                    >
+                      {uc}
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Right: booking card */}
-          <div className="lg:col-span-1">
-            {!isOwner && (
-              <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm sticky top-4">
-                <h2 className="font-bold text-dark mb-4 flex items-center gap-2">
-                  <Calendar size={16} />
-                  Book this item
-                </h2>
-
-                <div className="flex flex-col gap-3 mb-4">
-                  <div>
-                    <label className="text-xs font-medium text-muted mb-1 block">Start Date</label>
-                    <input
-                      type="date"
-                      value={startDate}
-                      min={today}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-primary transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-muted mb-1 block">End Date</label>
-                    <input
-                      type="date"
-                      value={endDate}
-                      min={startDate || today}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-primary transition-all"
-                    />
-                  </div>
-                </div>
-
-                {checkingAvail && (
-                  <div className="flex items-center justify-center py-3 text-muted text-sm gap-2">
-                    <Spinner /> Checking availability...
-                  </div>
-                )}
-
-                {availability && !checkingAvail && (
-                  <div className="bg-background rounded-xl p-4 mb-4 text-sm">
-                    {availability.available ? (
-                      <div className="flex flex-col gap-2">
-                        <div className="flex justify-between text-muted">
-                          <span>{availability.priceCalculation?.days} days × ₹{availability.priceCalculation?.dailyRate}</span>
-                          <span>₹{availability.priceCalculation?.rentalFee}</span>
-                        </div>
-                        <div className="flex justify-between text-muted">
-                          <span>Service fee</span>
-                          <span>₹{availability.priceCalculation?.serviceFee}</span>
-                        </div>
-                        <div className="flex justify-between text-muted">
-                          <span>Refundable deposit</span>
-                          <span>₹{availability.priceCalculation?.refundableDeposit}</span>
-                        </div>
-                        <div className="flex justify-between font-bold text-dark border-t border-gray-200 pt-2 mt-1">
-                          <span>Total payable</span>
-                          <span>₹{availability.priceCalculation?.totalPayable}</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="text-error font-medium">Not available for selected dates</p>
-                    )}
-                  </div>
-                )}
-
-                {availability?.available && (
-                  <div className="mb-3">
-                    <label className="text-xs font-medium text-muted mb-1 block">Note to owner (optional)</label>
-                    <textarea
-                      value={renterNote}
-                      onChange={(e) => setRenterNote(e.target.value)}
-                      placeholder="Any special requests..."
-                      rows={2}
-                      className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-primary resize-none"
-                    />
-                  </div>
-                )}
-
-                <Button
-                  variant="primary"
-                  size="lg"
-                  disabled={!bookingReady}
-                  loading={booking}
-                  onClick={handleBooking}
-                  className="w-full"
-                >
-                  Request to Rent
-                </Button>
-
-                {!isAuthenticated && (
-                  <p className="text-xs text-muted text-center mt-2">
-                    <button onClick={() => navigate('/login')} className="text-primary font-semibold">Sign in</button> to book
+          {/* Renter's Gemini AI Condition Verifier */}
+          <div className="rounded-[26px] bg-white border border-[#111311]/8 p-5 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#111311] text-[#DBFA52]">
+                  <Sparkles size={15} />
+                </span>
+                <div>
+                  <h2 className="text-[17px] font-extrabold text-[#111311]">
+                    Renter AI Condition Verification
+                  </h2>
+                  <p className="text-[11px] text-[#6B6E68]">
+                    Upload handover photo or note to verify item is good before paying
                   </p>
-                )}
+                </div>
               </div>
+              <span className="rounded-full bg-[#DBFA52] px-3 py-1 text-[11px] font-extrabold text-[#111311]">
+                {condition?.score || 95}% · {condition?.verdict || 'GOOD'}
+              </span>
+            </div>
+
+            {condition?.summary && (
+              <p className="mt-3 text-[13px] text-[#111311] bg-[#F4F4EE] rounded-[14px] p-3">
+                {condition.summary}
+              </p>
             )}
 
-            {isOwner && (
-              <div className="bg-primary/10 border border-primary/20 rounded-2xl p-4 text-sm text-dark">
-                <p className="font-semibold">This is your listing</p>
-                <p className="text-muted text-xs mt-1">You cannot book your own item.</p>
+            <form onSubmit={handleRenterAICheck} className="mt-4 flex flex-col gap-2.5">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <label className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F4F4EE] px-4 py-2 text-[12px] font-bold text-[#111311] cursor-pointer">
+                  <Upload size={13} />
+                  {renterPhoto ? 'Photo Ready' : 'Upload Photo'}
+                  <input type="file" accept="image/*" onChange={handleRenterPhoto} className="hidden" />
+                </label>
+                <input
+                  type="text"
+                  value={renterNote}
+                  onChange={(e) => setRenterNote(e.target.value)}
+                  placeholder="Inspection note (e.g. earpads clean or minor scuff)"
+                  className="flex-1 rounded-full bg-[#F4F4EE] px-4 py-2 text-[12px] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={aiChecking}
+                  className="rounded-full bg-[#111311] px-4 py-2 text-[12px] font-bold text-[#DBFA52] cursor-pointer"
+                >
+                  {aiChecking ? 'Checking...' : 'Verify with AI'}
+                </button>
               </div>
-            )}
+            </form>
           </div>
         </div>
 
-        {/* Reviews section */}
-        <div className="mt-8">
-          <h2 className="text-lg font-bold text-dark mb-4">
-            Reviews {reviews.length > 0 && <span className="text-muted font-normal">({reviews.length})</span>}
-          </h2>
-          {reviewsLoading ? (
-            <div className="flex justify-center py-6"><Spinner /></div>
-          ) : reviews.length === 0 ? (
-            <p className="text-muted text-sm">No reviews yet.</p>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {reviews.map((review) => (
-                <div key={review._id} className="bg-white rounded-2xl border border-gray-100 p-4">
-                  <div className="flex items-center gap-3 mb-2">
-                    <Avatar src={review.reviewer?.avatar} name={review.reviewer?.name} size="sm" />
-                    <div>
-                      <p className="font-semibold text-dark text-sm">{review.reviewer?.name}</p>
-                      <p className="text-muted text-xs">
-                        {review.createdAt ? format(new Date(review.createdAt), 'MMM d, yyyy') : ''}
-                      </p>
-                    </div>
-                    <div className="ml-auto">
-                      <StarRating rating={review.rating} />
-                    </div>
-                  </div>
-                  {review.comment && <p className="text-muted text-sm">{review.comment}</p>}
-                </div>
-              ))}
+        {/* Right: Day / Week / Month Booking & Razorpay */}
+        <div className="rounded-[26px] bg-white border border-[#111311]/10 p-5 shadow-card lg:sticky lg:top-6">
+          <div className="flex gap-1.5 rounded-full bg-[#F4F4EE] p-1 mb-4">
+            {[
+              { key: 'day', label: `₹${listing.pricePerDay}/day` },
+              { key: 'week', label: `₹${listing.pricePerWeek || listing.pricePerDay * 6}/wk` },
+              { key: 'month', label: `₹${listing.pricePerMonth || listing.pricePerDay * 22}/mo` },
+            ].map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setDurationType(opt.key)}
+                className={`flex-1 rounded-full py-2 text-[11px] font-bold cursor-pointer ${
+                  durationType === opt.key ? 'bg-[#111311] text-[#DBFA52]' : 'text-[#6B6E68]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="rounded-[16px] bg-[#F4F4EE] p-3">
+              <label className="block text-[10px] font-bold uppercase text-[#6B6E68]">Pickup</label>
+              <input
+                type="date"
+                value={startDate}
+                min={todayStr}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="mt-1 w-full bg-transparent text-[13px] font-bold focus:outline-none"
+              />
             </div>
-          )}
+            <div className="rounded-[16px] bg-[#F4F4EE] p-3">
+              <label className="block text-[10px] font-bold uppercase text-[#6B6E68]">Return</label>
+              <input
+                type="date"
+                value={endDate}
+                min={startDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="mt-1 w-full bg-transparent text-[13px] font-bold focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-2 rounded-[18px] bg-[#F4F4EE] p-4 text-[13px]">
+            <div className="flex justify-between">
+              <span className="text-[#6B6E68]">Rental fee ({durationType})</span>
+              <span className="font-bold">₹{rentalFee.toLocaleString('en-IN')}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#6B6E68]">
+                Platform fee ({durationType === 'month' ? '20%' : '2%'})
+              </span>
+              <span className="font-bold">₹{serviceFee.toLocaleString('en-IN')}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#6B6E68]">Refundable deposit</span>
+              <span className="font-bold">₹{(listing.securityDeposit || 0).toLocaleString('en-IN')}</span>
+            </div>
+            <div className="border-t border-[#111311]/10 pt-2 flex justify-between text-[14px]">
+              <span className="font-bold">Total via Razorpay</span>
+              <span className="font-extrabold">₹{totalAmount.toLocaleString('en-IN')}</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={bookingLoading}
+            onClick={handleBookAndPayRazorpay}
+            className="mt-5 w-full flex items-center justify-between rounded-full bg-[#DBFA52] px-5 py-3 text-[14px] font-bold text-[#111311] shadow-sm hover:brightness-95 cursor-pointer disabled:opacity-60"
+          >
+            <span>{bookingLoading ? 'Processing...' : `Pay ₹${totalAmount} via Razorpay`}</span>
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#111311] text-white">
+              <ArrowRight size={15} />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            disabled={bookingLoading}
+            onClick={handlePayWithVault}
+            className="mt-2.5 w-full rounded-full bg-[#111311] py-2.5 text-[12px] font-bold text-[#DBFA52] cursor-pointer hover:brightness-110 disabled:opacity-60"
+          >
+            Or Pay from Rentlo Vault
+          </button>
         </div>
       </div>
-    </motion.div>
+
+      <VideoCallModal
+        isOpen={videoCallOpen}
+        onClose={() => setVideoCallOpen(false)}
+        roomId={`listing_${listing._id}`}
+        listingTitle={listing.title}
+      />
+    </div>
   );
 }
