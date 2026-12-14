@@ -17,7 +17,8 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (error) => {
-    if (error.response?.status === 401) {
+    const reqUrl = error.config?.url || '';
+    if (error.response?.status === 401 && !reqUrl.includes('/auth/')) {
       localStorage.removeItem('rentlo_token');
       localStorage.removeItem('rentlo_user');
       window.location.href = '/login';

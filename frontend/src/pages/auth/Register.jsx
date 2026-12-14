@@ -71,14 +71,19 @@ export default function Register() {
   };
 
   const handleGoogleSignIn = () => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-    if (!clientId || !window.google?.accounts?.oauth2) {
+    const clientId =
+      import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+      '79056859514-sj5qtll8e5emue65fif2n14g58ehriu4.apps.googleusercontent.com';
+    if (!window.google?.accounts?.oauth2) {
       toast.error('Google Sign-In is still loading, please try again.');
       return;
     }
     const tokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: 'openid email profile',
+      error_callback: (err) => {
+        toast.error(err?.message || 'Google sign-in popup was blocked or cancelled.');
+      },
       callback: async (tokenResponse) => {
         if (!tokenResponse?.access_token) {
           toast.error('Google sign-in was cancelled.');
@@ -90,7 +95,7 @@ export default function Register() {
           toast.success('Signed in with Google!');
           navigate('/');
         } catch (err) {
-          toast.error(err.response?.data?.message || 'Google sign-in failed');
+          toast.error(err.response?.data?.message || err.message || 'Google sign-in failed');
         }
       },
     });
