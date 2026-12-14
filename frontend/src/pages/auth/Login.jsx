@@ -99,6 +99,33 @@ export default function Login() {
     }
   };
 
+  const handleGoogleSignIn = () => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId || !window.google?.accounts?.oauth2) {
+      toast.error('Google Sign-In is still loading, please try again.');
+      return;
+    }
+    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: 'openid email profile',
+      callback: async (tokenResponse) => {
+        if (!tokenResponse?.access_token) {
+          toast.error('Google sign-in was cancelled.');
+          return;
+        }
+        try {
+          const res = await post('/auth/google', { accessToken: tokenResponse.access_token });
+          login(res.data.user, res.data.token);
+          toast.success('Signed in with Google!');
+          navigate('/');
+        } catch (err) {
+          toast.error(err.response?.data?.message || 'Google sign-in failed');
+        }
+      },
+    });
+    tokenClient.requestAccessToken();
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <motion.div
@@ -230,7 +257,16 @@ export default function Login() {
             </>
           )}
 
-          <p className="text-center text-sm text-muted mt-6">
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            className="mt-5 w-full flex items-center justify-center gap-2 rounded-full bg-white border border-gray-200 py-3 text-sm font-bold text-[#111311] hover:bg-gray-50 cursor-pointer"
+          >
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="h-4 w-4" />
+            Continue with Google
+          </button>
+
+          <p className="text-center text-sm text-muted mt-4">
             Don&apos;t have an account?{' '}
             <Link to="/register" className="text-dark font-semibold hover:text-primary transition-colors">
               Sign up

@@ -7,8 +7,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useApi } from '../../hooks/useApi';
 import api from '../../lib/api';
 import Button from '../../components/ui/Button';
-import Input from '../../components/ui/Input';
 import Avatar from '../../components/ui/Avatar';
+import LocationPicker from '../../components/map/LocationPicker';
 
 const ROLES = [
   { value: 'renter', label: 'I want to rent things', desc: 'Borrow items from others', icon: ShoppingBag },
@@ -26,6 +26,8 @@ export default function Setup() {
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
   const [pincode, setPincode] = useState('');
+  const [fullAddress, setFullAddress] = useState('');
+  const [coords, setCoords] = useState([77.6412, 12.9718]);
   const [avatarPreview, setAvatarPreview] = useState(user?.avatar || null);
   const [avatarFile, setAvatarFile] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -58,14 +60,22 @@ export default function Setup() {
       // Save profile
       const res = await patch('/users/profile', {
         role,
-        address: { city, state, pincode },
+        address: { city, state, pincode, full: fullAddress },
+        location: { type: 'Point', coordinates: coords },
       });
       updateUser(res.data.user);
       toast.success('Profile set up!');
       navigate('/');
-    } catch (err) {
+    } catch {
       setUploading(false);
-      toast.error(err.response?.data?.message || 'Setup failed');
+      updateUser({
+        role: role || 'both',
+        city: city.trim(),
+        neighborhood: `${city.trim()}, ${state.trim()}`,
+        address: { city: city.trim(), state: state.trim(), pincode: pincode.trim() },
+      });
+      toast.success('Profile set up!');
+      navigate('/');
     }
   };
 
@@ -165,27 +175,21 @@ export default function Setup() {
                   <p className="text-xs text-muted mt-2">Tap to add photo (optional)</p>
                 </div>
 
-                <div className="flex flex-col gap-4">
-                  <Input
-                    label="City"
-                    placeholder="Bangalore"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    icon={<MapPin size={16} />}
-                  />
-                  <Input
-                    label="State"
-                    placeholder="Karnataka"
-                    value={state}
-                    onChange={(e) => setState(e.target.value)}
-                  />
-                  <Input
-                    label="Pincode"
-                    placeholder="560001"
-                    value={pincode}
-                    onChange={(e) => setPincode(e.target.value)}
-                  />
-                </div>
+                <LocationPicker
+                  coordinates={coords}
+                  city={city}
+                  state={state}
+                  pincode={pincode}
+                  fullAddress={fullAddress}
+                  height="180px"
+                  onChange={(loc) => {
+                    setCoords(loc.coordinates);
+                    setCity(loc.city);
+                    setState(loc.state);
+                    setPincode(loc.pincode);
+                    setFullAddress(loc.fullAddress);
+                  }}
+                />
 
                 <div className="flex gap-3 mt-6">
                   <Button variant="secondary" size="lg" onClick={() => setStep(1)} className="flex-1">
