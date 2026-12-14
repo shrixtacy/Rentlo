@@ -48,7 +48,10 @@ export const getPublicProfile = asyncHandler(async (req, res) => {
 });
 
 export const getLeaderboard = asyncHandler(async (req, res) => {
-  const users = await User.find({ isActive: true })
+  const users = await User.find({
+    isActive: true,
+    email: { $not: /@rentlo\.app$/i },
+  })
     .select('name avatar bio address rentalPoints itemsLentCount itemsRentedCount avgRating reviewCount kycStatus')
     .sort({ rentalPoints: -1, itemsLentCount: -1 })
     .limit(20);

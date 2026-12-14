@@ -13,7 +13,10 @@ const navItems = [
 export default function BottomNav() {
   return (
     <nav className="lg:hidden fixed bottom-4 inset-x-0 z-40 flex justify-center px-4 pointer-events-none">
-      <div className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[#111311] shadow-[0_14px_36px_-6px_rgba(17,19,17,0.45)] border border-white/10 p-1.5">
+      <div
+        data-tour="bottom-nav"
+        className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[#111311] shadow-[0_14px_36px_-6px_rgba(17,19,17,0.45)] border border-white/10 p-1.5"
+      >
         {navItems.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}

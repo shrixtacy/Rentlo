@@ -5,6 +5,9 @@ import {
   loginWithPassword,
   sendOTPEmail,
   verifyOTPAndLogin,
+  sendWelcomeIfFirstTime,
+  recordDailyActivity,
+  isManualAccount,
 } from '../services/auth.service.js';
 import { generateToken } from '../utils/generateToken.js';
 import User from '../models/user.model.js';
@@ -73,21 +76,34 @@ export const googleAuth = asyncHandler(async (req, res) => {
   }
 
   let user = await User.findOne({ email: profile.email.toLowerCase() });
+  if (user && isManualAccount(user)) {
+    const err = new Error(
+      'An account already exists with this email. Please sign in manually with your email, password, or OTP.'
+    );
+    err.statusCode = 409;
+    throw err;
+  }
+
   if (!user) {
+    const today = new Date().toISOString().slice(0, 10);
     user = await User.create({
       name: profile.name,
       email: profile.email.toLowerCase(),
       googleId: profile.googleId,
+      authProvider: 'google',
       avatar: profile.avatar,
       kycStatus: 'VERIFIED',
       role: 'both',
+      rentalPoints: 10,
+      loginStreak: { count: 1, lastActiveDate: today },
     });
-  } else if (!user.googleId) {
-    user.googleId = profile.googleId;
+  } else {
+    if (!user.googleId) user.googleId = profile.googleId;
     if (!user.avatar && profile.avatar) user.avatar = profile.avatar;
-    await user.save();
+    await recordDailyActivity(user);
   }
 
+  sendWelcomeIfFirstTime(user);
   const token = generateToken({ id: user._id, email: user.email, role: user.role });
   const safeUser = await User.findById(user._id).select('-passwordHash');
   return successResponse(res, 200, 'Google login successful', { user: safeUser, token });
@@ -106,6 +122,8 @@ export const verifyOTP = asyncHandler(async (req, res) => {
 });
 
 export const getMe = asyncHandler(async (req, res) => {
+  const doc = await User.findById(req.user.id);
+  if (doc) await recordDailyActivity(doc);
   const user = await User.findById(req.user.id).select('-passwordHash');
   return successResponse(res, 200, 'User fetched', { user });
 });

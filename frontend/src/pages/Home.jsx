@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import NearbyRentalsMap from '../components/map/NearbyRentalsMap';
+import OnboardingTutorial from '../components/onboarding/OnboardingTutorial';
 import AskRentloAIModal from '../components/ai/AskRentloAIModal';
 import ActiveRentalTimerCard from '../components/bookings/ActiveRentalTimerCard';
 
@@ -86,6 +87,7 @@ export default function Home() {
 
   const quickActions = [
     {
+      tourId: 'host-item',
       label: 'Host Item',
       sub: 'List & earn',
       icon: Plus,
@@ -95,6 +97,7 @@ export default function Home() {
       onClick: () => navigate('/listings/create'),
     },
     {
+      tourId: 'scan-qr',
       label: 'Scan QR',
       sub: 'Handover',
       icon: QrCode,
@@ -104,6 +107,7 @@ export default function Home() {
       onClick: () => navigate('/rentals'),
     },
     {
+      tourId: 'leaderboard',
       label: 'Leaderboard',
       sub: 'Top lenders',
       icon: Trophy,
@@ -116,9 +120,13 @@ export default function Home() {
 
   return (
     <div className="flex flex-col gap-5 pb-8 min-w-0">
+      <OnboardingTutorial />
       {/* 1. Sticky-feel Search + Gemini AI Pill Bar (Swiggy/Blinkit style) */}
       <div className="flex items-center gap-2 min-w-0">
-        <div className="flex-1 min-w-0 flex items-center gap-2.5 rounded-full bg-white border border-[#111311]/10 px-4 py-2.5 shadow-sm">
+        <div
+          data-tour="search-bar"
+          className="flex-1 min-w-0 flex items-center gap-2.5 rounded-full bg-white border border-[#111311]/10 px-4 py-2.5 shadow-sm"
+        >
           <Search size={17} className="text-[#6B6E68] shrink-0" />
           <input
             type="text"
@@ -130,6 +138,7 @@ export default function Home() {
         </div>
         <button
           type="button"
+          data-tour="ask-ai"
           onClick={() => setAiModalOpen(true)}
           className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-[#111311] px-4 py-2.5 text-[12px] font-extrabold text-[#DBFA52] shadow-sm active:scale-95 transition-transform cursor-pointer"
         >
@@ -149,6 +158,7 @@ export default function Home() {
             <button
               key={act.label}
               type="button"
+              data-tour={act.tourId}
               onClick={act.onClick}
               className={`rounded-[20px] border p-3 sm:p-3.5 shadow-card flex flex-col items-center text-center active:scale-95 transition-transform cursor-pointer min-w-0 ${act.cardClass}`}
             >
@@ -249,7 +259,9 @@ export default function Home() {
       )}
 
       {/* 6. Live Rentals & Hotspots Map */}
-      <NearbyRentalsMap listings={listings} hotspots={hotspots} />
+      <div data-tour="live-map">
+        <NearbyRentalsMap listings={listings} hotspots={hotspots} />
+      </div>
 
       {/* 7. All Gear Nearby Grid */}
       <div className="min-w-0">

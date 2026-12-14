@@ -102,10 +102,10 @@ export const scanHandoverQR = asyncHandler(async (req, res) => {
   booking.returnDueAt = returnDueAt;
   await booking.save();
 
-  // Award leaderboard points & increment counters
+  // Award leaderboard points & increment counters (renter +5 pts per rental)
   await Promise.all([
-    User.findByIdAndUpdate(booking.owner, { $inc: { rentalPoints: 50, itemsLentCount: 1 } }),
-    User.findByIdAndUpdate(booking.renter, { $inc: { rentalPoints: 25, itemsRentedCount: 1 } }),
+    User.findByIdAndUpdate(booking.owner, { $inc: { rentalPoints: 20, itemsLentCount: 1 } }),
+    User.findByIdAndUpdate(booking.renter, { $inc: { rentalPoints: 5, itemsRentedCount: 1 } }),
     Listing.findByIdAndUpdate(booking.listing, { $inc: { rentedCount: 1 } }),
   ]);
 

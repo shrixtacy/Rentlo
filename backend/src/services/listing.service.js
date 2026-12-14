@@ -13,7 +13,7 @@ export const createListing = async (ownerId, data, imageUrls) => {
 
   owner = await User.findByIdAndUpdate(
     ownerId,
-    { $inc: { nextItemSeq: 1 } },
+    { $inc: { nextItemSeq: 1, rentalPoints: 20 } },
     { new: true }
   );
 

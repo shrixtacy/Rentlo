@@ -5,6 +5,7 @@ import { SocketProvider } from './context/SocketContext';
 import { ThemeProvider } from './context/ThemeContext';
 import Layout from './components/layout/Layout';
 import PwaInstallBanner from './components/layout/PwaInstallBanner';
+import RentloPreloader from './components/ui/RentloPreloader';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import { PageSkeleton } from './components/ui/Skeleton';
 import Spinner from './components/ui/Spinner';
@@ -168,6 +169,7 @@ export default function App() {
     <ThemeProvider>
       <BrowserRouter>
         <AuthProvider>
+          <RentloPreloader />
           <PwaInstallBanner />
           <AppRoutes />
         </AuthProvider>

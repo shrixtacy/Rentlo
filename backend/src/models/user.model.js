@@ -9,6 +9,7 @@ const userSchema = new mongoose.Schema({
   phone: { type: String, default: '' },
   passwordHash: { type: String, default: '' },
   googleId: { type: String, sparse: true },
+  authProvider: { type: String, enum: ['manual', 'google'], default: 'manual' },
   role: { type: String, enum: ['renter', 'owner', 'both', 'admin'], default: 'both' },
   bio: { type: String, default: '' },
   kycStatus: { type: String, enum: ['UNVERIFIED', 'PENDING', 'VERIFIED'], default: 'UNVERIFIED' },
@@ -26,7 +27,11 @@ const userSchema = new mongoose.Schema({
     type: { type: String, enum: ['Point'], default: 'Point' },
     coordinates: { type: [Number], default: [77.6412, 12.9718] },
   },
-  rentalPoints: { type: Number, default: 0 },
+  rentalPoints: { type: Number, default: 10 },
+  loginStreak: {
+    count: { type: Number, default: 1 },
+    lastActiveDate: { type: String, default: '' },
+  },
   itemsLentCount: { type: Number, default: 0 },
   itemsRentedCount: { type: Number, default: 0 },
   walletBalance: { type: Number, default: 0 },
@@ -42,6 +47,7 @@ const userSchema = new mongoose.Schema({
   },
   avgRating: { type: Number, default: 5.0, min: 0, max: 5 },
   reviewCount: { type: Number, default: 0 },
+  welcomeEmailSent: { type: Boolean, default: false },
   isActive: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now },
 });

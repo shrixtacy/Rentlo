@@ -53,7 +53,7 @@ export default function Leaderboard() {
           Top Lenders Around You
         </h1>
         <p className="mt-1 text-[12px] sm:text-[13px] text-white/75">
-          Owners earn +50 pts per QR-verified handover and +15 pts for 4★+ reviews.
+          +10 pts welcome · +20 pts per hosted item · +5 pts per rental &amp; 7-day active streak.
         </p>
       </div>
 
