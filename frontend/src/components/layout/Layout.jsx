@@ -7,7 +7,7 @@ import IncomingCallBanner from '../chat/IncomingCallBanner';
 
 export default function Layout({ children }) {
   return (
-    <div className="relative min-h-screen bg-[#F4F4EE] text-[#111311] overflow-x-hidden">
+    <div className="relative min-h-screen bg-[#F4F4EE] text-[#111311] overflow-x-clip">
       {/* Bottom-to-above-mid animated Lemon Green gradient bars behind all content */}
       <GradientBars
         numBars={15}
@@ -27,8 +27,8 @@ export default function Layout({ children }) {
       <Header />
 
       {/* Main content */}
-      <main className="relative z-10 lg:ml-64 min-h-screen pb-28 lg:pb-10 w-full lg:w-auto min-w-0">
-        <div className="mx-auto w-full max-w-[1160px] px-4 pt-3 lg:px-8 lg:pt-6 min-w-0">
+      <main className="relative z-10 lg:ml-64 min-h-screen pt-[68px] pb-28 lg:pt-0 lg:pb-10 w-full lg:w-auto min-w-0">
+        <div className="mx-auto w-full max-w-[1160px] px-4 pt-2 lg:px-8 lg:pt-6 min-w-0">
           {children}
         </div>
       </main>

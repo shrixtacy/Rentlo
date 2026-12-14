@@ -19,7 +19,7 @@ body {
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: contain;
   touch-action: manipulation;
-  overflow-x: hidden;
+  overflow-x: clip;
   padding-bottom: env(safe-area-inset-bottom);
   transition: background-color 0.2s ease, color 0.2s ease;
 }

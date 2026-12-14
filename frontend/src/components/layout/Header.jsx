@@ -14,7 +14,10 @@ export default function Header() {
     (!isImageAvatar && user?.avatar) || user?.name?.slice(0, 2).toUpperCase() || 'RL';
 
   return (
-    <header className="lg:hidden sticky top-0 z-30 bg-[#F4F4EE]/95 backdrop-blur-md px-3 sm:px-4 py-3 flex items-center justify-between gap-2 overflow-x-clip">
+    <header
+      style={{ paddingTop: 'calc(0.65rem + env(safe-area-inset-top))' }}
+      className="lg:hidden fixed top-0 inset-x-0 z-40 bg-[#F4F4EE]/95 backdrop-blur-md px-3 sm:px-4 pb-2.5 flex items-center justify-between gap-2 border-b border-[#111311]/6"
+    >
       {/* Profile Icon & Button -> Opens /profile */}
       <button
         type="button"
