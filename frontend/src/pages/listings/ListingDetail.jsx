@@ -778,6 +778,7 @@ export default function ListingDetail() {
         onClose={() => setVideoCallOpen(false)}
         roomId={`listing_${listing._id}`}
         listingTitle={listing.title}
+        targetUserId={listing.owner?._id}
       />
     </div>
   );

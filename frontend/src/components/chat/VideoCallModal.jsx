@@ -15,7 +15,14 @@ import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../lib/api';
 
-export default function VideoCallModal({ isOpen, onClose, roomId, listingTitle, onSummaryReady }) {
+export default function VideoCallModal({
+  isOpen,
+  onClose,
+  roomId,
+  listingTitle,
+  targetUserId,
+  onSummaryReady,
+}) {
   const { socket } = useSocket();
   const { user } = useAuth();
 
@@ -36,6 +43,19 @@ export default function VideoCallModal({ isOpen, onClose, roomId, listingTitle, 
   useEffect(() => {
     if (!isOpen || !roomId) return;
     let active = true;
+
+    // Notify host/peer about incoming video meet request
+    if (targetUserId && targetUserId !== user?._id) {
+      api
+        .post('/chat/call-invite', { targetUserId, roomId, listingTitle })
+        .catch(() => {});
+      socket?.emit('call_invite', {
+        targetUserId,
+        roomId,
+        listingTitle,
+        caller: { _id: user?._id, name: user?.name, avatar: user?.avatar },
+      });
+    }
 
     const initMediaAndPeer = async () => {
       try {

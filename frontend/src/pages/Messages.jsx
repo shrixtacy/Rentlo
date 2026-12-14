@@ -258,6 +258,7 @@ export default function Messages() {
         onClose={() => setVideoOpen(false)}
         roomId={activeConv?._id || 'rentlo-room'}
         listingTitle={activeConv?.listing?.title || 'Rentlo Video Call'}
+        targetUserId={activeConv?.participants?.find((p) => p._id !== user?._id)?._id}
         onSummaryReady={handleSummaryReady}
       />
 

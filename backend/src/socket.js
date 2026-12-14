@@ -16,8 +16,27 @@ export function initSocket(httpServer) {
   });
 
   io.on('connection', (socket) => {
+    socket.on('register_user', (userId) => {
+      if (userId) socket.join(`user:${userId}`);
+    });
+
     socket.on('join_conversation', (conversationId) => {
       socket.join(conversationId);
+    });
+
+    socket.on('call_invite', ({ targetUserId, roomId, listingTitle, caller }) => {
+      if (!targetUserId || !roomId) return;
+      io.to(`user:${targetUserId}`).emit('incoming_video_call', {
+        roomId,
+        listingTitle: listingTitle || 'Rentlo Video Meet',
+        caller,
+        createdAt: Date.now(),
+      });
+    });
+
+    socket.on('call_declined', ({ targetUserId, roomId, declinerName }) => {
+      if (!targetUserId) return;
+      io.to(`user:${targetUserId}`).emit('video_call_declined', { roomId, declinerName });
     });
 
     socket.on('send_message', (data) => {

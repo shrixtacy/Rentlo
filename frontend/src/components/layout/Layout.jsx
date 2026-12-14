@@ -3,6 +3,7 @@ import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
 import Header from './Header';
 import GradientBars from '../ui/gradient-bars-background';
+import IncomingCallBanner from '../chat/IncomingCallBanner';
 
 export default function Layout({ children }) {
   return (
@@ -15,6 +16,9 @@ export default function Layout({ children }) {
         animationDuration={2.4}
         className="fixed bottom-0 inset-x-0 h-[58vh] z-0"
       />
+
+      {/* Incoming Video Meet Request Banner */}
+      <IncomingCallBanner />
 
       {/* Desktop sidebar */}
       <Sidebar />
